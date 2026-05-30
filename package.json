@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
-    "@prisma/client": "^7.7.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "8.4.4",
     "@react-native-picker/picker": "2.11.1",
@@ -49,7 +48,6 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
-    "prisma": "^7.7.0",
     "typescript": "~5.9.2"
   },
   "private": true
