@@ -24,11 +24,11 @@ export const api = {
         return null;
       }
 
-      // 2. Fetch from farmer_kyc table using user_id
+      // 2. Fetch from farmer_kyc table using userId
       const { data: kyc, error: kycError } = await supabase
         .from('farmer_kyc')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('userId', user.id)
         .single();
 
       if (kycError || !kyc) {
@@ -36,21 +36,21 @@ export const api = {
         return null;
       }
 
-      // Map DB snake_case columns back to CamelCase form fields
+      // Map DB camelCase columns back to CamelCase form fields
       return {
-        fullName: kyc.full_name,
+        fullName: kyc.fullName,
         phoneNumber: kyc.phone,
-        dateOfBirth: kyc.date_of_birth ? new Date(kyc.date_of_birth) : undefined,
-        gender: kyc.gender as any,
-        houseNo: kyc.house_no,
-        gramPanchayat: kyc.gram_panchayat,
+        dateOfBirth: kyc.dateOfBirth ? new Date(kyc.dateOfBirth) : undefined,
+        gender: kyc.gender ? (kyc.gender.charAt(0) + kyc.gender.slice(1).toLowerCase() as any) : undefined,
+        houseNo: kyc.houseOrVillage,
+        gramPanchayat: kyc.gramPanchayat,
         district: kyc.district,
         state: kyc.state,
-        pinCode: kyc.pin_code,
+        pinCode: kyc.pinCode,
         landmark: kyc.landmark || undefined,
-        primaryCrop: kyc.primary_crop,
-        secondaryCrop: kyc.secondary_crop || undefined,
-        otherCrops: kyc.other_crops || [],
+        primaryCrop: kyc.primaryCrop,
+        secondaryCrop: kyc.secondaryCrop || undefined,
+        otherCrops: kyc.otherCrops || [],
         confirmCorrect: true,
         agreeTerms: true,
         authorizeData: true,
@@ -78,8 +78,8 @@ export const api = {
           .from('users')
           .insert({
             phone: data.phoneNumber,
-            role: 'farmer',
-            is_kyc_complete: true
+            role: 'FARMER',
+            isKycComplete: true
           })
           .select('id')
           .single();
@@ -89,10 +89,10 @@ export const api = {
         }
         user = newUser;
       } else {
-        // Update user to mark is_kyc_complete as true
+        // Update user to mark isKycComplete as true
         const { error: updateErr } = await supabase
           .from('users')
-          .update({ is_kyc_complete: true })
+          .update({ isKycComplete: true })
           .eq('id', user.id);
         
         if (updateErr) {
@@ -102,26 +102,26 @@ export const api = {
 
       // 2. Prepare KYC payload
       const kycPayload = {
-        user_id: user.id,
-        full_name: data.fullName,
+        userId: user.id,
+        fullName: data.fullName,
         phone: data.phoneNumber,
-        date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : null,
-        gender: data.gender,
-        house_no: data.houseNo,
-        gram_panchayat: data.gramPanchayat,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : null,
+        gender: data.gender ? (data.gender.toUpperCase() as 'MALE' | 'FEMALE' | 'OTHER') : 'MALE',
+        houseOrVillage: data.houseNo,
+        gramPanchayat: data.gramPanchayat,
         district: data.district,
         state: data.state,
-        pin_code: data.pinCode,
+        pinCode: data.pinCode,
         landmark: data.landmark || null,
-        primary_crop: data.primaryCrop,
-        secondary_crop: data.secondaryCrop || null,
-        other_crops: data.otherCrops || [],
+        primaryCrop: data.primaryCrop,
+        secondaryCrop: data.secondaryCrop || null,
+        otherCrops: data.otherCrops || [],
       };
 
       // 3. Upsert KYC record
       const { error: kycErr } = await supabase
         .from('farmer_kyc')
-        .upsert(kycPayload, { onConflict: 'user_id' });
+        .upsert(kycPayload, { onConflict: 'userId' });
 
       if (kycErr) {
         throw new Error('Failed to save KYC: ' + kycErr.message);
@@ -185,8 +185,8 @@ export const api = {
           .from('users')
           .insert({
             phone,
-            role,
-            is_kyc_complete: false
+            role: role.toUpperCase() as 'FARMER' | 'BUYER',
+            isKycComplete: false
           })
           .select('*')
           .single();
@@ -200,19 +200,19 @@ export const api = {
 
       // 2. Fetch full name from KYC table if complete
       let fullName = role === 'buyer' ? 'Agri Buyer' : 'Farmer';
-      if (user && user.is_kyc_complete) {
+      if (user && user.isKycComplete) {
         const { data: kyc } = await supabase
           .from('farmer_kyc')
-          .select('full_name')
-          .eq('user_id', user.id)
+          .select('fullName')
+          .eq('userId', user.id)
           .single();
         if (kyc) {
-          fullName = kyc.full_name;
+          fullName = kyc.fullName;
         }
       }
 
       // Sync Local Secure Store complete flag
-      await SecureStore.setItemAsync(`kyc_completed_${phone}`, String(user?.is_kyc_complete || false));
+      await SecureStore.setItemAsync(`kyc_completed_${phone}`, String(user?.isKycComplete || false));
 
       return {
         success: true,
@@ -220,8 +220,8 @@ export const api = {
           id: user?.id || 'u123',
           fullName: fullName,
           phoneNumber: phone,
-          role: user?.role || role,
-          isKycComplete: user?.is_kyc_complete || false,
+          role: user?.role ? (user.role.toLowerCase() as 'farmer' | 'buyer') : role,
+          isKycComplete: user?.isKycComplete || false,
           profileImage: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop'
         }
       };
@@ -255,8 +255,8 @@ export const api = {
       const { data: products, error } = await supabase
         .from('products')
         .select('*')
-        .eq('is_active', true)
-        .order('created_at', { ascending: false });
+        .eq('isActive', true)
+        .order('createdAt', { ascending: false });
 
       if (error) throw error;
 
@@ -268,10 +268,10 @@ export const api = {
         unit: p.unit,
         category: p.category,
         location: p.location,
-        farmerPhone: p.farmer_phone,
-        imageUrl: p.image_url,
-        isActive: p.is_active,
-        farmerId: p.farmer_id
+        farmerPhone: p.farmerPhone,
+        imageUrl: p.imageUrl,
+        isActive: p.isActive,
+        farmerId: p.farmerId
       }));
     } catch (e) {
       console.error('Error fetching marketplace products:', e);
@@ -285,8 +285,8 @@ export const api = {
       const { data: products, error } = await supabase
         .from('products')
         .select('*')
-        .eq('farmer_phone', farmerPhone)
-        .order('created_at', { ascending: false });
+        .eq('farmerPhone', farmerPhone)
+        .order('createdAt', { ascending: false });
 
       if (error) throw error;
 
@@ -298,10 +298,10 @@ export const api = {
         unit: p.unit,
         category: p.category,
         location: p.location,
-        farmerPhone: p.farmer_phone,
-        imageUrl: p.image_url,
-        isActive: p.is_active,
-        farmerId: p.farmer_id
+        farmerPhone: p.farmerPhone,
+        imageUrl: p.imageUrl,
+        isActive: p.isActive,
+        farmerId: p.farmerId
       }));
     } catch (e) {
       console.error('Error fetching farmer products:', e);
@@ -322,7 +322,7 @@ export const api = {
       if (!user) {
         const { data: newUser } = await supabase
           .from('users')
-          .insert({ phone: data.farmerPhone, role: 'farmer', is_kyc_complete: false })
+          .insert({ phone: data.farmerPhone, role: 'FARMER', isKycComplete: false })
           .select('id')
           .single();
         user = newUser;
@@ -332,16 +332,16 @@ export const api = {
       if (!farmerId) throw new Error('Farmer user ID could not be retrieved.');
 
       const payload = {
-        farmer_id: farmerId,
+        farmerId: farmerId,
         name: data.name,
         price: Number(data.price),
         quantity: Number(data.quantity),
         unit: data.unit,
-        image_url: data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400',
-        farmer_phone: data.farmerPhone,
+        imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400',
+        farmerPhone: data.farmerPhone,
         location: data.location,
         category: data.category || 'Vegetables',
-        is_active: data.isActive !== undefined ? data.isActive : true,
+        isActive: data.isActive !== undefined ? data.isActive : true,
       };
 
       // Check if updating or inserting
@@ -393,7 +393,7 @@ export const api = {
     try {
       const { data: product, error: fetchErr } = await supabase
         .from('products')
-        .select('is_active')
+        .select('isActive')
         .eq('id', id)
         .single();
 
@@ -401,7 +401,7 @@ export const api = {
 
       const { error } = await supabase
         .from('products')
-        .update({ is_active: !product.is_active })
+        .update({ isActive: !product.isActive })
         .eq('id', id);
 
       if (error) throw error;
@@ -548,24 +548,24 @@ export const api = {
       const { data: kycs, error } = await supabase
         .from('farmer_kyc')
         .select('*')
-        .order('full_name', { ascending: true });
+        .order('fullName', { ascending: true });
 
       if (error) throw error;
 
       return kycs.map(k => ({
-        id: k.user_id,
-        fullName: k.full_name,
+        id: k.userId,
+        fullName: k.fullName,
         phoneNumber: k.phone,
-        gender: k.gender,
+        gender: k.gender ? (k.gender.charAt(0) + k.gender.slice(1).toLowerCase() as any) : undefined,
         district: k.district,
         state: k.state,
-        primaryCrop: k.primary_crop,
-        secondaryCrop: k.secondary_crop,
+        primaryCrop: k.primaryCrop,
+        secondaryCrop: k.secondaryCrop,
         verified: true,
-        dateOfBirth: k.date_of_birth,
-        houseNo: k.house_no,
-        gramPanchayat: k.gram_panchayat,
-        pinCode: k.pin_code
+        dateOfBirth: k.dateOfBirth,
+        houseNo: k.houseOrVillage,
+        gramPanchayat: k.gramPanchayat,
+        pinCode: k.pinCode
       }));
     } catch (e) {
       console.error('Error fetching farmers list:', e);
@@ -579,25 +579,25 @@ export const api = {
       const { data: k, error } = await supabase
         .from('farmer_kyc')
         .select('*')
-        .eq('user_id', id)
+        .eq('userId', id)
         .single();
 
       if (error) throw error;
 
       return {
-        id: k.user_id,
-        fullName: k.full_name,
+        id: k.userId,
+        fullName: k.fullName,
         phoneNumber: k.phone,
-        gender: k.gender,
+        gender: k.gender ? (k.gender.charAt(0) + k.gender.slice(1).toLowerCase() as any) : undefined,
         district: k.district,
         state: k.state,
-        primaryCrop: k.primary_crop,
-        secondaryCrop: k.secondary_crop,
+        primaryCrop: k.primaryCrop,
+        secondaryCrop: k.secondaryCrop,
         verified: true,
-        dateOfBirth: k.date_of_birth,
-        houseNo: k.house_no,
-        gramPanchayat: k.gram_panchayat,
-        pinCode: k.pin_code
+        dateOfBirth: k.dateOfBirth,
+        houseNo: k.houseOrVillage,
+        gramPanchayat: k.gramPanchayat,
+        pinCode: k.pinCode
       };
     } catch (e) {
       console.error(`Error fetching farmer by id ${id}:`, e);
