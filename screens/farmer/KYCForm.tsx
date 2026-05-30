@@ -1,0 +1,652 @@
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  ScrollView, 
+  TouchableOpacity, 
+  TextInput,
+  Alert,
+  ActivityIndicator
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import RNPickerSelect from 'react-native-picker-select';
+import { Colors, Theme } from '../../constants/theme';
+import { kycSchema, KYCFormData, INDIAN_STATES, CROP_OPTIONS } from '../../utils/kycSchema';
+import { StepProgressBar } from '../../components/StepProgressBar';
+import { RadioGroup } from '../../components/RadioGroup';
+import { TagInput } from '../../components/TagInput';
+import { CheckboxItem } from '../../components/CheckboxItem';
+import { api } from '../../services/api';
+import { ArrowLeft, ArrowRight, CheckCircle2, Check } from 'lucide-react-native';
+
+export const KYCForm = ({ route, navigation }: any) => {
+  const { refreshUser, user } = useAuth();
+  const phone = route?.params?.phone || user?.phoneNumber || '';
+  const [currentStep, setCurrentStep] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const { control, handleSubmit, formState: { errors }, watch, setValue } = useForm<KYCFormData>({
+    resolver: zodResolver(kycSchema),
+    defaultValues: {
+      phoneNumber: phone,
+      fullName: '',
+      gender: 'Male',
+      houseNo: '',
+      gramPanchayat: '',
+      district: '',
+      state: '',
+      pinCode: '',
+      primaryCrop: '',
+      otherCrops: [],
+      confirmCorrect: false,
+      agreeTerms: false,
+      authorizeData: false,
+    }
+  });
+
+  const nextStep = () => {
+    // Basic validation for each step before proceeding
+    if (currentStep === 1) {
+      if (!watch('fullName') || !watch('phoneNumber') || !watch('dateOfBirth') || errors.fullName || errors.phoneNumber || errors.dateOfBirth) {
+        Alert.alert('Incomplete', 'Please fill all personal information correctly.');
+        return;
+      }
+    } else if (currentStep === 2) {
+      if (!watch('houseNo') || !watch('gramPanchayat') || !watch('district') || !watch('state') || watch('pinCode').length !== 6) {
+        Alert.alert('Incomplete', 'Please fill address details correctly.');
+        return;
+      }
+    } else if (currentStep === 3) {
+      if (!watch('primaryCrop')) {
+        Alert.alert('Incomplete', 'Primary crop is required.');
+        return;
+      }
+    }
+    setCurrentStep(prev => Math.min(prev + 1, 4));
+  };
+
+  const prevStep = () => {
+    if (currentStep === 1) {
+      navigation.goBack();
+    } else {
+      setCurrentStep(prev => Math.max(prev - 1, 1));
+    }
+  };
+
+  const onSubmit = async (data: KYCFormData) => {
+    setSubmitting(true);
+    try {
+      const response = await api.submitKyc(data);
+      if (response.success) {
+        await refreshUser();
+        Alert.alert('Success', 'KYC Submitted Successfully!', [
+          { text: 'OK' }
+        ]);
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to submit KYC. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const renderStep = () => {
+    return (
+      <>
+        <View style={[styles.stepContainer, { display: currentStep === 1 ? 'flex' : 'none' }]}>
+            <Text style={styles.stepTitle}>Personal Information</Text>
+            
+            <View style={styles.field}>
+              <Text style={styles.label}>Full Name</Text>
+              <Controller
+                control={control}
+                name="fullName"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <TextInput
+                    style={[styles.input, errors.fullName && styles.errorInput]}
+                    placeholder="Enter your full name"
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    value={value}
+                  />
+                )}
+              />
+              {errors.fullName && <Text style={styles.errorText}>{errors.fullName.message}</Text>}
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Phone Number</Text>
+              <Controller
+                control={control}
+                name="phoneNumber"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <TextInput
+                    style={[styles.input, errors.phoneNumber && styles.errorInput]}
+                    placeholder="Enter your phone number"
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    onBlur={onBlur}
+                    onChangeText={onChange}
+                    value={value}
+                  />
+                )}
+              />
+              {errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber.message}</Text>}
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Date of Birth</Text>
+              <Controller
+                control={control}
+                name="dateOfBirth"
+                render={({ field: { onChange, value } }) => (
+                  <>
+                    <TouchableOpacity
+                      style={[styles.input, styles.dateSelector, errors.dateOfBirth && styles.errorInput]}
+                      onPress={() => setShowDatePicker(true)}
+                    >
+                      <Text style={{ color: value ? Colors.text.primary : Colors.text.secondary }}>
+                        {value ? new Date(value).toLocaleDateString() : 'Select DOB'}
+                      </Text>
+                    </TouchableOpacity>
+                    {showDatePicker && (
+                      <DateTimePicker
+                        value={value ? new Date(value) : new Date('2000-01-01')}
+                        mode="date"
+                        display="default"
+                        maximumDate={new Date()}
+                        onChange={(event, selectedDate) => {
+                          setShowDatePicker(false);
+                          if (selectedDate) onChange(selectedDate);
+                        }}
+                      />
+                    )}
+                  </>
+                )}
+              />
+              {errors.dateOfBirth && <Text style={styles.errorText}>{errors.dateOfBirth.message}</Text>}
+            </View>
+
+            <Controller
+              control={control}
+              name="gender"
+              render={({ field: { onChange, value } }) => (
+                <RadioGroup
+                  label="Gender"
+                  options={[
+                    { label: 'Male', value: 'Male' },
+                    { label: 'Female', value: 'Female' },
+                    { label: 'Other', value: 'Other' },
+                  ]}
+                  selectedValue={value}
+                  onValueChange={onChange}
+                  error={errors.gender?.message}
+                />
+              )}
+            />
+          </View>
+
+        <View style={[styles.stepContainer, { display: currentStep === 2 ? 'flex' : 'none' }]}>
+            <Text style={styles.stepTitle}>Address Details</Text>
+            
+            <View style={styles.field}>
+              <Text style={styles.label}>House No. / Village</Text>
+              <Controller
+                control={control}
+                name="houseNo"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput style={styles.input} onChangeText={onChange} value={value} />
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Gram Panchayat</Text>
+              <Controller
+                control={control}
+                name="gramPanchayat"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput style={styles.input} onChangeText={onChange} value={value} />
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>District</Text>
+              <Controller
+                control={control}
+                name="district"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput style={styles.input} onChangeText={onChange} value={value} />
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>State</Text>
+              <Controller
+                control={control}
+                name="state"
+                render={({ field: { onChange, value } }) => (
+                  <View style={styles.pickerWrapper}>
+                    <RNPickerSelect
+                      onValueChange={onChange}
+                      items={INDIAN_STATES}
+                      value={value}
+                      placeholder={{ label: 'Select State', value: '' }}
+                      style={pickerStyles}
+                    />
+                  </View>
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>PIN Code</Text>
+              <Controller
+                control={control}
+                name="pinCode"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput 
+                    style={styles.input} 
+                    onChangeText={onChange} 
+                    value={value} 
+                    keyboardType="number-pad"
+                    maxLength={6}
+                  />
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Landmark (Optional)</Text>
+              <Controller
+                control={control}
+                name="landmark"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput style={styles.input} onChangeText={onChange} value={value} />
+                )}
+              />
+            </View>
+          </View>
+
+        <View style={[styles.stepContainer, { display: currentStep === 3 ? 'flex' : 'none' }]}>
+            <Text style={styles.stepTitle}>Crop Information</Text>
+            
+            <View style={styles.field}>
+              <Text style={styles.label}>Primary Crop</Text>
+              <Controller
+                control={control}
+                name="primaryCrop"
+                render={({ field: { onChange, value } }) => (
+                  <View style={styles.pickerWrapper}>
+                    <RNPickerSelect
+                      onValueChange={onChange}
+                      items={CROP_OPTIONS}
+                      value={value}
+                      placeholder={{ label: 'Select Primary Crop', value: '' }}
+                      style={pickerStyles}
+                    />
+                  </View>
+                )}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Secondary Crop (Optional)</Text>
+              <Controller
+                control={control}
+                name="secondaryCrop"
+                render={({ field: { onChange, value } }) => (
+                  <View style={styles.pickerWrapper}>
+                    <RNPickerSelect
+                      onValueChange={onChange}
+                      items={CROP_OPTIONS}
+                      value={value}
+                      placeholder={{ label: 'Select Secondary Crop', value: '' }}
+                      style={pickerStyles}
+                    />
+                  </View>
+                )}
+              />
+            </View>
+
+            <Controller
+              control={control}
+              name="otherCrops"
+              render={({ field: { onChange, value } }) => (
+                <TagInput
+                  label="Other Crops"
+                  placeholder="Type crop name and press Add"
+                  tags={value || []}
+                  onTagsChange={onChange}
+                />
+              )}
+            />
+          </View>
+
+        <View style={[styles.stepContainer, { display: currentStep === 4 ? 'flex' : 'none' }]}>
+            <Text style={styles.stepTitle}>Consent & Declaration</Text>
+            <View style={styles.consentCard}>
+              <Controller
+                control={control}
+                name="confirmCorrect"
+                render={({ field: { onChange, value } }) => (
+                  <CheckboxItem
+                    label="I confirm that the information provided is correct and true to the best of my knowledge."
+                    checked={value}
+                    onPress={() => onChange(!value)}
+                    error={errors.confirmCorrect?.message}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name="agreeTerms"
+                render={({ field: { onChange, value } }) => (
+                  <View style={styles.checkboxWrapper}>
+                    <View style={styles.checkboxContainer}>
+                      <TouchableOpacity
+                        style={[
+                          styles.customCheckbox,
+                          value && styles.customCheckboxChecked,
+                          errors.agreeTerms ? styles.customCheckboxError : null
+                        ]}
+                        onPress={() => onChange(!value)}
+                        activeOpacity={0.7}
+                      >
+                        {value && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
+                      </TouchableOpacity>
+                      <Text style={styles.checkboxLabel}>
+                        I agree to KisanSeva's{' '}
+                        <Text 
+                          style={styles.legalLinkText} 
+                          onPress={() => navigation.navigate('TermsOfUse')}
+                        >
+                          Terms of Use
+                        </Text>{' '}
+                        and{' '}
+                        <Text 
+                          style={styles.legalLinkText} 
+                          onPress={() => navigation.navigate('PrivacyPolicy')}
+                        >
+                          Privacy Policy
+                        </Text>.
+                      </Text>
+                    </View>
+                    {errors.agreeTerms && (
+                      <Text style={styles.customErrorText}>{errors.agreeTerms.message}</Text>
+                    )}
+                  </View>
+                )}
+              />
+              <Controller
+                control={control}
+                name="authorizeData"
+                render={({ field: { onChange, value } }) => (
+                  <CheckboxItem
+                    label="I authorize KisanSeva to use my data for government subsidy updates and agricultural advisory services."
+                    checked={value}
+                    onPress={() => onChange(!value)}
+                    error={errors.authorizeData?.message}
+                  />
+                )}
+              />
+            </View>
+            <View style={styles.summaryCard}>
+              <CheckCircle2 size={48} color={Colors.primary} />
+              <Text style={styles.summaryText}>You're almost there! Review your information and submit.</Text>
+            </View>
+          </View>
+      </>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={prevStep} style={styles.headerButton}>
+          <ArrowLeft size={24} color={Colors.text.primary} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Complete Your KYC</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.container}>
+        <StepProgressBar currentStep={currentStep} totalSteps={4} />
+        
+        {renderStep()}
+
+        <View style={styles.footer}>
+          {currentStep < 4 ? (
+            <TouchableOpacity style={styles.nextButton} onPress={nextStep}>
+              <Text style={styles.buttonText}>Next Step</Text>
+              <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity 
+              style={[styles.submitButton, submitting && styles.disabledButton]} 
+              onPress={handleSubmit(onSubmit, (errors) => {
+                console.log('Validation Errors:', errors);
+                Alert.alert('Validation Error', 'Please check previous steps for missing or incorrect information. Errors: ' + Object.keys(errors).join(', '));
+              })}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Submit KYC</Text>
+              )}
+            </TouchableOpacity>
+          )}
+          {currentStep > 1 && (
+            <TouchableOpacity style={styles.backLink} onPress={prevStep}>
+              <Text style={styles.backLinkText}>Go Back</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Theme.spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  headerButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  container: {
+    padding: Theme.spacing.md,
+    paddingBottom: 40,
+  },
+  stepContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: Theme.spacing.lg,
+    borderRadius: Theme.borderRadius.lg,
+    elevation: 2,
+  },
+  stepTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: Colors.primary,
+    marginBottom: Theme.spacing.xl,
+  },
+  field: {
+    marginBottom: Theme.spacing.lg,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginBottom: Theme.spacing.xs,
+  },
+  input: {
+    height: 52,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Theme.borderRadius.md,
+    paddingHorizontal: Theme.spacing.md,
+    fontSize: 16,
+    color: Colors.text.primary,
+    backgroundColor: '#FAFAFA',
+  },
+  disabledInput: {
+    backgroundColor: '#EEEEEE',
+    color: Colors.text.secondary,
+  },
+  errorInput: {
+    borderColor: '#D32F2F',
+  },
+  dateSelector: {
+    justifyContent: 'center',
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Theme.borderRadius.md,
+    backgroundColor: '#FAFAFA',
+    overflow: 'hidden',
+  },
+  errorText: {
+    color: '#D32F2F',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  consentCard: {
+    gap: Theme.spacing.sm,
+  },
+  summaryCard: {
+    alignItems: 'center',
+    marginTop: Theme.spacing.xl,
+    padding: Theme.spacing.lg,
+    backgroundColor: Colors.primary + '08',
+    borderRadius: Theme.borderRadius.md,
+    gap: Theme.spacing.md,
+  },
+  summaryText: {
+    textAlign: 'center',
+    fontSize: 14,
+    color: Colors.text.secondary,
+    lineHeight: 20,
+  },
+  footer: {
+    marginTop: Theme.spacing.xl,
+    gap: Theme.spacing.md,
+  },
+  nextButton: {
+    backgroundColor: Colors.primary,
+    height: 56,
+    borderRadius: Theme.borderRadius.md,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    elevation: 3,
+  },
+  submitButton: {
+    backgroundColor: Colors.accent,
+    height: 56,
+    borderRadius: Theme.borderRadius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  backLink: {
+    alignItems: 'center',
+    padding: 8,
+  },
+  backLinkText: {
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  checkboxWrapper: {
+    marginBottom: Theme.spacing.md,
+  },
+  checkboxContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Theme.spacing.md,
+  },
+  customCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.card,
+  },
+  customCheckboxChecked: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  customCheckboxError: {
+    borderColor: '#D32F2F',
+  },
+  checkboxLabel: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.text.primary,
+    lineHeight: 20,
+  },
+  legalLinkText: {
+    color: Colors.primary,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  customErrorText: {
+    color: '#D32F2F',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 36,
+  },
+});
+
+const pickerStyles = {
+  inputIOS: {
+    fontSize: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    color: Colors.text.primary,
+    paddingRight: 30,
+  },
+  inputAndroid: {
+    fontSize: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: Colors.text.primary,
+    paddingRight: 30,
+  },
+};

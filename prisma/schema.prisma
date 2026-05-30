@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  FARMER
+  BUYER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone         String      @unique @db.VarChar(10)
+  role          Role
+  isKycComplete Boolean     @default(false)
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  farmerKyc     FarmerKyc?
+  products      Product[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model FarmerKyc {
+  id                         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                     String    @unique @db.Uuid
+
+  // Personal Information
+  fullName                   String    @db.VarChar(100)
+  phone                      String    @db.VarChar(10)
+  dateOfBirth                DateTime  @db.Date
+  gender                     Gender
+
+  // Address Details
+  houseOrVillage             String    @db.VarChar(100)
+  gramPanchayat              String    @db.VarChar(100)
+  district                   String    @db.VarChar(100)
+  state                      String    @db.VarChar(100)
+  pinCode                    String    @db.VarChar(6)
+  landmark                   String?   @db.VarChar(100)
+
+  // Crop Information
+  primaryCrop                String    @db.VarChar(100)
+  secondaryCrop              String?   @db.VarChar(100)
+  otherCrops                 String[]
+
+  // Consent
+  consentInfoCorrect         Boolean   @default(false)
+  consentTerms               Boolean   @default(false)
+  consentDataAuthorization   Boolean   @default(false)
+
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  // Relation
+  user                       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("farmer_kyc")
+}
+
+model Product {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  farmerId     String    @db.Uuid
+
+  name         String    @db.VarChar(100)
+  price        Decimal   @db.Decimal(10, 2)
+  quantity     Int
+  unit         String    @db.VarChar(20)
+
+  imageUrl     String?   @db.VarChar(500)
+  imageFileId  String?   @db.VarChar(200)
+
+  farmerPhone  String    @db.VarChar(10)
+  location     String    @db.VarChar(200)
+  category     String?   @db.VarChar(50)
+
+  isActive     Boolean   @default(true)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relation
+  farmer       User      @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@map("products")
+}
+
+model Session {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @db.Uuid
+
+  token      String    @unique @db.VarChar(255)
+  expiresAt  DateTime
+
+  createdAt  DateTime  @default(now())
+
+  // Relation
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
