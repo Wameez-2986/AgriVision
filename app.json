@@ -31,7 +31,14 @@
     "plugins": [
       "@react-native-community/datetimepicker",
       "expo-web-browser",
-      "expo-secure-store"
-    ]
+      "expo-secure-store",
+      "expo-localization"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "32030d11-d1fc-4205-891c-76b5494d0d6c"
+      }
+    },
+    "owner": "wameez_2986"
   }
 }
