@@ -302,13 +302,24 @@ export const api = {
   uploadImage: async (uri: string): Promise<string> => {
     if (!uri || uri.startsWith('http')) return uri;
     try {
-      const response = await fetch(uri);
-      const blob = await response.blob();
+      const arrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.onload = function () {
+          resolve(xhr.response);
+        };
+        xhr.onerror = function (e) {
+          reject(new Error('Failed to read local image file into ArrayBuffer'));
+        };
+        xhr.responseType = 'arraybuffer';
+        xhr.open('GET', uri, true);
+        xhr.send(null);
+      });
+
       const fileName = `${Math.random().toString(36).substring(2)}-product.jpg`;
 
       const { data, error } = await supabase.storage
         .from('kisan-seva-images')
-        .upload(fileName, blob, {
+        .upload(fileName, arrayBuffer, {
           contentType: 'image/jpeg',
           upsert: true
         });

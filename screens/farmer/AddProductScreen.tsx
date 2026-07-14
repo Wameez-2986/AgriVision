@@ -88,6 +88,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         category,
         location: locationStr,
         farmerPhone,
+        farmerId: user?.id,
         imageUrl: imageUri || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400'
       };
       
