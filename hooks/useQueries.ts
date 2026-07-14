@@ -35,10 +35,10 @@ export const useProducts = () => {
   });
 };
 
-export const useMyProducts = (farmerPhone: string) => {
+export const useMyProducts = (farmerId: string) => {
   return useQuery({
-    queryKey: ['products', 'my', farmerPhone],
-    queryFn: () => api.getMyProducts(farmerPhone),
+    queryKey: ['products', 'my', farmerId],
+    queryFn: () => api.getMyProducts(farmerId),
     staleTime: STALE_TIME,
   });
 };
@@ -59,10 +59,10 @@ export const useFarmerDetail = (id: string) => {
   });
 };
 
-export const useFarmerProducts = (farmerPhone: string) => {
+export const useFarmerProducts = (farmerId: string) => {
   return useQuery({
-    queryKey: ['products', 'farmer', farmerPhone],
-    queryFn: () => api.getProductsByFarmer(farmerPhone),
+    queryKey: ['products', 'farmer', farmerId],
+    queryFn: () => api.getProductsByFarmer(farmerId),
     staleTime: STALE_TIME,
   });
 };

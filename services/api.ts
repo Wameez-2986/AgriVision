@@ -1,38 +1,26 @@
 import { KYCFormData } from '../utils/kycSchema';
-import { MOCK_WEATHER, MOCK_NEWS, MOCK_SUBSIDIES } from './mockData';
+import { MOCK_SUBSIDIES } from './mockData';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from './supabaseClient';
+import { newsService } from './newsService';
 
 // Simulate network delay
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const api = {
-  getKyc: async (phoneNumber: string): Promise<Partial<KYCFormData> | null> => {
-    console.log(`GET /api/kyc?phone=${phoneNumber} (Supabase)`);
+  getKyc: async (userId: string): Promise<Partial<KYCFormData> | null> => {
+    console.log(`GET /api/kyc?userId=${userId} (Supabase)`);
     await delay(500);
 
     try {
-      // 1. Get the user record by phone
-      const { data: user, error: userError } = await supabase
-        .from('users')
-        .select('id')
-        .eq('phone', phoneNumber)
-        .single();
-
-      if (userError || !user) {
-        console.log(`User not found for phone ${phoneNumber}`);
-        return null;
-      }
-
-      // 2. Fetch from farmer_kyc table using userId
       const { data: kyc, error: kycError } = await supabase
         .from('farmer_kyc')
         .select('*')
-        .eq('userId', user.id)
+        .eq('userId', userId)
         .single();
 
       if (kycError || !kyc) {
-        console.log(`KYC record not found for user ${user.id}`);
+        console.log(`KYC record not found for user ${userId}`);
         return null;
       }
 
@@ -61,48 +49,24 @@ export const api = {
     }
   },
 
-  submitKyc: async (data: KYCFormData): Promise<{ success: boolean; message: string }> => {
+  submitKyc: async (data: KYCFormData & { userId: string }): Promise<{ success: boolean; message: string }> => {
     console.log('POST /api/kyc (Supabase)', data);
     await delay(1000);
 
     try {
-      // 1. Find or create the user row
-      let { data: user, error: userErr } = await supabase
+      // 1. Update user to mark isKycComplete as true
+      const { error: updateErr } = await supabase
         .from('users')
-        .select('id')
-        .eq('phone', data.phoneNumber)
-        .single();
-
-      if (userErr || !user) {
-        const { data: newUser, error: createErr } = await supabase
-          .from('users')
-          .insert({
-            phone: data.phoneNumber,
-            role: 'FARMER',
-            isKycComplete: true
-          })
-          .select('id')
-          .single();
-
-        if (createErr || !newUser) {
-          throw new Error('Failed to create user row: ' + createErr?.message);
-        }
-        user = newUser;
-      } else {
-        // Update user to mark isKycComplete as true
-        const { error: updateErr } = await supabase
-          .from('users')
-          .update({ isKycComplete: true })
-          .eq('id', user.id);
-        
-        if (updateErr) {
-          console.warn('Failed to update user kyc status:', updateErr);
-        }
+        .update({ isKycComplete: true })
+        .eq('id', data.userId);
+      
+      if (updateErr) {
+        throw new Error('Failed to update user kyc status: ' + updateErr.message);
       }
 
       // 2. Prepare KYC payload
       const kycPayload = {
-        userId: user.id,
+        userId: data.userId,
         fullName: data.fullName,
         phone: data.phoneNumber,
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : null,
@@ -128,8 +92,8 @@ export const api = {
       }
 
       // Sync local credentials to avoid double-KYC screen popups
-      await SecureStore.setItemAsync(`kyc_completed_${data.phoneNumber}`, 'true');
-      await SecureStore.setItemAsync(`kyc_data_${data.phoneNumber}`, JSON.stringify(data));
+      await SecureStore.setItemAsync(`kyc_completed_${data.userId}`, 'true');
+      await SecureStore.setItemAsync(`kyc_data_${data.userId}`, JSON.stringify(data));
 
       return { success: true, message: 'KYC submitted successfully' };
     } catch (e: any) {
@@ -138,114 +102,140 @@ export const api = {
     }
   },
 
-  updateKyc: async (data: KYCFormData): Promise<{ success: boolean; message: string }> => {
+  updateKyc: async (data: KYCFormData & { userId: string }): Promise<{ success: boolean; message: string }> => {
     console.log('PUT /api/kyc (Supabase)', data);
     return api.submitKyc(data); // Reuses the upsert logic perfectly
   },
 
-  sendOtp: async (phone: string): Promise<{ success: boolean }> => {
-    console.log(`Sending OTP to ${phone} (Simulated Auth)`);
-    await delay(1000);
-    return { success: true };
-  },
-
-  verifyOtp: async (phone: string, otp: string): Promise<{ success: boolean; token: string }> => {
-    console.log(`Verifying OTP ${otp} for ${phone} (Simulated Auth)`);
-    await delay(1000);
-    if (otp === '123456') {
-      return { success: true, token: `mock_jwt_token_${phone}_` + Math.random().toString(36).substr(2) };
-    }
-    throw new Error('Invalid OTP');
-  },
-
-  me: async (token: string): Promise<{ success: boolean; user: any }> => {
-    console.log(`GET /api/auth/me (Auth Token: ${token}) (Supabase)`);
-    await delay(500);
-
-    if (!token) throw new Error('Unauthenticated');
-
-    let phone = '9876543210';
-    const match = token.match(/mock_jwt_token_(\d{10})_/);
-    if (match) {
-      phone = match[1];
-    }
-
-    const role = token.includes('buyer') ? 'buyer' : 'farmer';
+  syncUser: async (clerkUser: any): Promise<{ success: boolean; user: any }> => {
+    console.log(`Sync user ${clerkUser.id} with Supabase`);
+    const clerkUserId = clerkUser.id;
+    const email = clerkUser.primaryEmailAddress?.emailAddress || clerkUser.emailAddresses?.[0]?.emailAddress || '';
+    const fullName = clerkUser.fullName || `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || 'Valued User';
+    const profileImage = clerkUser.imageUrl || '';
 
     try {
-      // 1. Get or create user record in Supabase
+      // 1. Get or create user record in Supabase using clerk_user_id
       let { data: user, error: userErr } = await supabase
         .from('users')
         .select('*')
-        .eq('phone', phone)
+        .eq('clerk_user_id', clerkUserId)
         .single();
 
       if (userErr || !user) {
+        // Create user
         const { data: newUser, error: createErr } = await supabase
           .from('users')
           .insert({
-            phone,
-            role: role.toUpperCase() as 'FARMER' | 'BUYER',
-            isKycComplete: false
+            id: clerkUserId, // Use Clerk User ID as primary identity
+            clerk_user_id: clerkUserId,
+            email,
+            full_name: fullName,
+            profile_image: profileImage,
+            role: null, // role selection happens after login
+            isKycComplete: false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            last_login: new Date().toISOString(),
           })
           .select('*')
           .single();
 
-        if (newUser) {
-          user = newUser;
+        if (createErr || !newUser) {
+          throw new Error('Failed to create user record in Supabase: ' + (createErr?.message || 'unknown error'));
+        }
+        user = newUser;
+      } else {
+        // Update user
+        const { data: updatedUser, error: updateErr } = await supabase
+          .from('users')
+          .update({
+            email,
+            full_name: fullName,
+            profile_image: profileImage,
+            updated_at: new Date().toISOString(),
+            last_login: new Date().toISOString(),
+          })
+          .eq('clerk_user_id', clerkUserId)
+          .select('*')
+          .single();
+
+        if (updateErr || !updatedUser) {
+          console.warn('Failed to update user last login:', updateErr);
         } else {
-          console.error('Failed to create user record', createErr);
+          user = updatedUser;
         }
       }
 
-      // 2. Fetch full name from KYC table if complete
-      let fullName = role === 'buyer' ? 'Agri Buyer' : 'Farmer';
+      // 2. Fetch details from farmer_kyc if complete
+      let phone = '';
+      let displayFullName = user.full_name || fullName;
+      
       if (user && user.isKycComplete) {
         const { data: kyc } = await supabase
           .from('farmer_kyc')
-          .select('fullName')
+          .select('fullName, phone')
           .eq('userId', user.id)
           .single();
         if (kyc) {
-          fullName = kyc.fullName;
+          displayFullName = kyc.fullName || displayFullName;
+          phone = kyc.phone || '';
         }
       }
 
-      // Sync Local Secure Store complete flag
-      await SecureStore.setItemAsync(`kyc_completed_${phone}`, String(user?.isKycComplete || false));
-
       return {
         success: true,
         user: {
-          id: user?.id || 'u123',
-          fullName: fullName,
+          id: user.id,
+          clerk_user_id: user.clerk_user_id,
+          email: user.email,
+          fullName: displayFullName,
           phoneNumber: phone,
-          role: user?.role ? (user.role.toLowerCase() as 'farmer' | 'buyer') : role,
-          isKycComplete: user?.isKycComplete || false,
-          profileImage: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop'
+          role: user.role ? (user.role.toLowerCase() as 'farmer' | 'buyer') : null,
+          isKycComplete: user.isKycComplete || false,
+          profileImage: user.profile_image || profileImage || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop'
         }
       };
     } catch (err) {
-      console.error('Error in /me profile query:', err);
-      // Fallback
-      return {
-        success: true,
-        user: {
-          id: 'u123',
-          fullName: 'John Doe',
-          phoneNumber: phone,
-          role: role,
-          isKycComplete: false,
-          profileImage: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop'
-        }
-      };
+      console.error('Error syncing user with Supabase:', err);
+      throw err;
     }
   },
 
-  logout: async () => {
-    console.log('POST /api/auth/logout');
-    await delay(300);
-    return { success: true };
+  updateUserRole: async (userId: string, role: 'farmer' | 'buyer'): Promise<{ success: boolean; user: any }> => {
+    console.log(`Updating role to ${role} for user ${userId} (Supabase)`);
+    try {
+      const { data: user, error } = await supabase
+        .from('users')
+        .update({
+          role: role.toUpperCase(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', userId)
+        .select('*')
+        .single();
+
+      if (error || !user) {
+        throw new Error('Failed to update user role in Supabase: ' + error?.message);
+      }
+
+      return {
+        success: true,
+        user: {
+          id: user.id,
+          clerk_user_id: user.clerk_user_id,
+          email: user.email,
+          fullName: user.full_name,
+          phoneNumber: '', // Not verified yet until KYC
+          role: user.role ? (user.role.toLowerCase() as 'farmer' | 'buyer') : null,
+          isKycComplete: user.isKycComplete || false,
+          profileImage: user.profile_image
+        }
+      };
+    } catch (e) {
+      console.error('Error updating user role:', e);
+      throw e;
+    }
   },
 
   // ---- REAL DATABASE APIS FOR PRODUCTS ----
@@ -279,13 +269,13 @@ export const api = {
     }
   },
 
-  getMyProducts: async (farmerPhone: string) => {
-    console.log(`GET /api/products/my?farmerPhone=${farmerPhone} (Supabase)`);
+  getMyProducts: async (farmerId: string) => {
+    console.log(`GET /api/products/my?farmerId=${farmerId} (Supabase)`);
     try {
       const { data: products, error } = await supabase
         .from('products')
         .select('*')
-        .eq('farmerPhone', farmerPhone)
+        .eq('farmerId', farmerId)
         .order('createdAt', { ascending: false });
 
       if (error) throw error;
@@ -309,27 +299,63 @@ export const api = {
     }
   },
 
+  uploadImage: async (uri: string): Promise<string> => {
+    if (!uri || uri.startsWith('http')) return uri;
+    try {
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const fileName = `${Math.random().toString(36).substring(2)}-product.jpg`;
+
+      const { data, error } = await supabase.storage
+        .from('kisan-seva-images')
+        .upload(fileName, blob, {
+          contentType: 'image/jpeg',
+          upsert: true
+        });
+
+      if (error) throw error;
+
+      const { data: publicUrlData } = supabase.storage
+        .from('kisan-seva-images')
+        .getPublicUrl(fileName);
+
+      return publicUrlData.publicUrl;
+    } catch (e) {
+      console.error('Error uploading image to Supabase:', e);
+      return uri;
+    }
+  },
+
   submitProduct: async (data: any) => {
     console.log('POST/PUT /api/products (Supabase)', data);
     try {
-      // Get the farmer user record ID
-      let { data: user } = await supabase
-        .from('users')
-        .select('id')
-        .eq('phone', data.farmerPhone)
-        .single();
-
-      if (!user) {
-        const { data: newUser } = await supabase
+      let farmerId = data.farmerId;
+      
+      // Fallback lookup if not provided directly
+      if (!farmerId) {
+        let { data: user } = await supabase
           .from('users')
-          .insert({ phone: data.farmerPhone, role: 'FARMER', isKycComplete: false })
           .select('id')
+          .eq('phone', data.farmerPhone)
           .single();
-        user = newUser;
+
+        if (!user) {
+          const { data: newUser } = await supabase
+            .from('users')
+            .insert({ phone: data.farmerPhone, role: 'FARMER', isKycComplete: false })
+            .select('id')
+            .single();
+          user = newUser;
+        }
+        farmerId = user?.id;
       }
 
-      const farmerId = user?.id;
       if (!farmerId) throw new Error('Farmer user ID could not be retrieved.');
+
+      let finalImageUrl = data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400';
+      if (finalImageUrl && finalImageUrl.startsWith('file://')) {
+        finalImageUrl = await api.uploadImage(finalImageUrl);
+      }
 
       const payload = {
         farmerId: farmerId,
@@ -337,7 +363,7 @@ export const api = {
         price: Number(data.price),
         quantity: Number(data.quantity),
         unit: data.unit,
-        imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400',
+        imageUrl: finalImageUrl,
         farmerPhone: data.farmerPhone,
         location: data.location,
         category: data.category || 'Vegetables',
@@ -414,36 +440,92 @@ export const api = {
 
   // ---- WEATHER API ----
   getWeather: async (lat: number, lon: number) => {
-    try {
-      const apiKey = process.env.EXPO_PUBLIC_WEATHER_API_KEY;
-      if (!apiKey) throw new Error('No API Key');
+    const apiKey = process.env.EXPO_PUBLIC_WEATHER_API_KEY;
+    if (!apiKey) throw new Error('Weather API key is not configured in the environment.');
 
-      const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`);
-      if (!res.ok) throw new Error('Weather fetch failed');
-      const data = await res.json();
+    const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+
+    console.log(`Fetching weather: ${weatherUrl}`);
+    const weatherRes = await fetch(weatherUrl);
+    if (!weatherRes.ok) throw new Error('Current weather request failed.');
+    const weatherData = await weatherRes.json();
+
+    console.log(`Fetching forecast: ${forecastUrl}`);
+    const forecastRes = await fetch(forecastUrl);
+    if (!forecastRes.ok) throw new Error('Weather forecast request failed.');
+    const forecastData = await forecastRes.json();
+
+    // Group forecast data by day name
+    const dailyForecasts: { [key: string]: { temps: number[]; weatherIds: number[]; rain: number } } = {};
+    const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    (forecastData.list || []).forEach((item: any) => {
+      const date = new Date(item.dt * 1000);
+      const dayName = daysOfWeek[date.getDay()];
+      
+      if (!dailyForecasts[dayName]) {
+        dailyForecasts[dayName] = { temps: [], weatherIds: [], rain: 0 };
+      }
+      
+      dailyForecasts[dayName].temps.push(item.main.temp);
+      if (item.weather && item.weather[0]) {
+        dailyForecasts[dayName].weatherIds.push(item.weather[0].id);
+      }
+      if (item.rain && item.rain['3h']) {
+        dailyForecasts[dayName].rain += item.rain['3h'];
+      }
+    });
+
+    const forecastArray = Object.keys(dailyForecasts).map((day) => {
+      const data = dailyForecasts[day];
+      const minTemp = Math.round(Math.min(...data.temps));
+      const maxTemp = Math.round(Math.max(...data.temps));
+      
+      let icon = 'sun';
+      const hasLightning = data.weatherIds.some(id => id >= 200 && id < 300);
+      const hasRain = data.weatherIds.some(id => id >= 300 && id < 600);
+      const hasClouds = data.weatherIds.some(id => id >= 801 && id <= 804);
+      
+      if (hasLightning) {
+        icon = 'cloud-lightning';
+      } else if (hasRain) {
+        icon = 'cloud-rain';
+      } else if (hasClouds) {
+        icon = 'cloud';
+      }
 
       return {
-        current: {
-          temp: Math.round(data.main.temp),
-          feelsLike: Math.round(data.main.feels_like),
-          humidity: data.main.humidity,
-          windSpeed: Math.round(data.wind.speed * 3.6),
-          description: data.weather[0].main,
-          icon: data.weather[0].main.toLowerCase().includes('cloud') ? 'cloud' : 'sun',
-        },
-        forecast: MOCK_WEATHER.forecast // keep forecast mock as it requires different endpoint
+        day,
+        min: minTemp,
+        max: maxTemp,
+        rainfall: Math.round(data.rain),
+        icon
       };
-    } catch (err) {
-      console.warn('Weather API failed, falling back to mock:', err);
-      return MOCK_WEATHER;
-    }
+    });
+
+    return {
+      current: {
+        temp: Math.round(weatherData.main.temp),
+        feelsLike: Math.round(weatherData.main.feels_like),
+        humidity: weatherData.main.humidity,
+        windSpeed: Math.round(weatherData.wind.speed * 3.6),
+        description: weatherData.weather[0].main,
+        icon: weatherData.weather[0].main.toLowerCase().includes('cloud') ? 'cloud' : 'sun',
+      },
+      forecast: forecastArray
+    };
   },
 
-  // ---- NEWS & SUBSIDIES (SIMULATED/MOCKED AS REQUESTED) ----
+  // ---- NEWS ----
   getNews: async (page = 1) => {
-    console.log(`GET /api/news?page=${page} (Simulated)`);
-    await delay(500);
-    return MOCK_NEWS;
+    try {
+      const response = await newsService.fetchNews('All', '', page);
+      return response.articles;
+    } catch (err) {
+      console.error('Error fetching live news in api.getNews:', err);
+      return [];
+    }
   },
 
   getSubsidies: async () => {
@@ -605,9 +687,9 @@ export const api = {
     }
   },
 
-  getProductsByFarmer: async (farmerPhone: string) => {
-    console.log(`GET /api/products?farmerPhone=${farmerPhone} (Supabase)`);
-    return api.getMyProducts(farmerPhone); // Reuses myProducts query logic
+  getProductsByFarmer: async (farmerId: string) => {
+    console.log(`GET /api/products?farmerId=${farmerId} (Supabase)`);
+    return api.getMyProducts(farmerId);
   }
 };
 

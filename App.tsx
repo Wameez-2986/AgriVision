@@ -12,8 +12,29 @@ import { useTranslation } from 'react-i18next';
 // Screens
 import { SplashScreen } from './screens/SplashScreen';
 import { RoleSelectionScreen } from './screens/auth/RoleSelectionScreen';
-import { PhoneScreen } from './screens/auth/PhoneScreen';
-import { OTPScreen } from './screens/auth/OTPScreen';
+import { LoginScreen } from './screens/auth/LoginScreen';
+import { SignUpScreen } from './screens/auth/SignUpScreen';
+import { ForgotPasswordScreen } from './screens/auth/ForgotPasswordScreen';
+import { ResetPasswordScreen } from './screens/auth/ResetPasswordScreen';
+import { ClerkProvider } from '@clerk/clerk-expo';
+import * as SecureStore from 'expo-secure-store';
+
+const tokenCache = {
+  async getToken(key: string) {
+    try {
+      return SecureStore.getItemAsync(key);
+    } catch (err) {
+      return null;
+    }
+  },
+  async saveToken(key: string, value: string) {
+    try {
+      return SecureStore.setItemAsync(key, value);
+    } catch (err) {
+      return;
+    }
+  },
+};
 import { KYCForm } from './screens/farmer/KYCForm';
 import { DashboardScreen } from './screens/farmer/DashboardScreen';
 import { MarketplaceScreen } from './screens/farmer/MarketplaceScreen';
@@ -134,10 +155,13 @@ const RootNavigator = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {!token ? (
         <>
-          <Stack.Screen name="RoleSelection" component={RoleSelectionScreen} />
-          <Stack.Screen name="Phone" component={PhoneScreen} />
-          <Stack.Screen name="OTP" component={OTPScreen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="SignUp" component={SignUpScreen} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
         </>
+      ) : !user?.role ? (
+        <Stack.Screen name="RoleSelection" component={RoleSelectionScreen} />
       ) : user?.role === 'buyer' ? (
         <>
           <Stack.Screen name="BuyerTabs" component={BuyerTabs} />
@@ -174,14 +198,22 @@ const RootNavigator = () => {
   );
 };
 
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
+
+if (!publishableKey) {
+  throw new Error('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not defined in your environment variables.');
+}
+
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <NavigationContainer>
-          <RootNavigator />
-        </NavigationContainer>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <NavigationContainer>
+            <RootNavigator />
+          </NavigationContainer>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ClerkProvider>
   );
 }

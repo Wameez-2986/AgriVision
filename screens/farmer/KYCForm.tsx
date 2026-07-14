@@ -80,9 +80,13 @@ export const KYCForm = ({ route, navigation }: any) => {
   };
 
   const onSubmit = async (data: KYCFormData) => {
+    if (!user?.id) {
+      Alert.alert('Error', 'User ID is missing. Please sign in again.');
+      return;
+    }
     setSubmitting(true);
     try {
-      const response = await api.submitKyc(data);
+      const response = await api.submitKyc({ ...data, userId: user.id });
       if (response.success) {
         await refreshUser();
         Alert.alert('Success', 'KYC Submitted Successfully!', [
@@ -323,7 +327,7 @@ export const KYCForm = ({ route, navigation }: any) => {
               render={({ field: { onChange, value } }) => (
                 <TagInput
                   label="Other Crops"
-                  placeholder="Type crop name and press Add"
+                  placeholder="Type Crop Name"
                   tags={value || []}
                   onTagsChange={onChange}
                 />

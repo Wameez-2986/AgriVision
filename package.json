@@ -9,6 +9,7 @@
     "web": "expo start --web"
   },
   "dependencies": {
+    "@clerk/clerk-expo": "^2.6.2",
     "@hookform/resolvers": "^5.4.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "8.4.4",
@@ -22,8 +23,10 @@
     "@types/lodash.isequal": "^4.5.8",
     "@types/lodash.isobject": "^3.0.9",
     "expo": "~54.0.0",
+    "expo-auth-session": "~7.0.11",
     "expo-camera": "~17.0.10",
     "expo-image-picker": "~17.0.11",
+    "expo-linking": "~8.0.12",
     "expo-localization": "~17.0.9",
     "expo-location": "~19.0.8",
     "expo-secure-store": "~15.0.8",
@@ -35,6 +38,7 @@
     "lucide-react-native": "^1.20.0",
     "prop-types": "^15.8.1",
     "react": "19.1.0",
+    "react-dom": "^19.1.0",
     "react-hook-form": "^7.79.0",
     "react-i18next": "^17.0.8",
     "react-native": "0.81.5",

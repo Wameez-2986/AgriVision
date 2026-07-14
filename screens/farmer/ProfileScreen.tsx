@@ -61,7 +61,7 @@ export const ProfileScreen = ({ navigation }: any) => {
           </View>
           <View style={styles.profileMeta}>
             <Text style={styles.userName}>{user?.fullName || 'Valued User'}</Text>
-            <Text style={styles.userPhone}>+91 {user?.phoneNumber}</Text>
+            <Text style={styles.userPhone}>{user?.email || (user?.phoneNumber ? '+91 ' + user?.phoneNumber : '')}</Text>
             <View style={styles.roleTag}>
               <Text style={styles.roleTagText}>{user?.role?.toUpperCase()}</Text>
             </View>

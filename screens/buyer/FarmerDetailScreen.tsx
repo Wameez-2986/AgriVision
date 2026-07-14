@@ -32,7 +32,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export const FarmerDetailScreen = ({ route, navigation }: any) => {
   const { farmerId } = route.params;
   const { data: farmer, isLoading: isFarmerLoading } = useFarmerDetail(farmerId);
-  const { data: products, isLoading: isProductsLoading } = useFarmerProducts(farmer?.phoneNumber || '');
+  const { data: products, isLoading: isProductsLoading } = useFarmerProducts(farmerId);
   const { t } = useTranslation();
 
   const handleCall = (phone: string) => Linking.openURL(`tel:${phone}`);

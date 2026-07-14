@@ -16,8 +16,8 @@ export const MyProductsScreen = ({ navigation }: any) => {
 
   const loadProducts = async () => {
     try {
-      if (!user?.phoneNumber) return;
-      const data = await api.getMyProducts(user.phoneNumber);
+      if (!user?.id) return;
+      const data = await api.getMyProducts(user.id);
       setProducts(data);
     } catch (err) {
       console.warn('Error loading my products', err);

@@ -6,21 +6,25 @@ import {
   TouchableOpacity, 
   Image, 
   Dimensions,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Theme } from '../../constants/theme';
 import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react-native';
+import { useAuth } from '../../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
 export const RoleSelectionScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
+  const { selectRole } = useAuth();
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  const handleSelectRole = (role: 'Farmer' | 'Buyer') => {
+  const handleSelectRole = async (role: 'Farmer' | 'Buyer') => {
     if (!agreed) {
       setError(true);
       Alert.alert(
@@ -30,7 +34,16 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
       );
       return;
     }
-    navigation.navigate('Phone', { role });
+    
+    setSaving(true);
+    try {
+      const lowercaseRole = role.toLowerCase() as 'farmer' | 'buyer';
+      await selectRole(lowercaseRole);
+    } catch (err: any) {
+      Alert.alert('Error', 'Failed to save selected role. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -43,9 +56,10 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
 
         <View style={styles.rolesContainer}>
           <TouchableOpacity 
-            style={styles.roleCard}
+            style={[styles.roleCard, saving && styles.roleCardDisabled]}
             onPress={() => handleSelectRole('Farmer')}
             activeOpacity={0.8}
+            disabled={saving}
           >
             <View style={[styles.iconContainer, styles.farmerIcon]}>
               <Text style={styles.roleEmoji}>🌾</Text>
@@ -55,9 +69,10 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
           </TouchableOpacity>
 
           <TouchableOpacity 
-            style={styles.roleCard}
+            style={[styles.roleCard, saving && styles.roleCardDisabled]}
             onPress={() => handleSelectRole('Buyer')}
             activeOpacity={0.8}
+            disabled={saving}
           >
             <View style={[styles.iconContainer, styles.buyerIcon]}>
               <Text style={styles.roleEmoji}>🛒</Text>
@@ -156,6 +171,9 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  roleCardDisabled: {
+    opacity: 0.6,
   },
   iconContainer: {
     width: 80,
