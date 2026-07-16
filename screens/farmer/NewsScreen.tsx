@@ -19,6 +19,7 @@ import { NewsCard } from '../../components/NewsCard';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { useTranslation } from 'react-i18next';
 
 const CATEGORIES = [
   'All', 
@@ -32,6 +33,7 @@ const CATEGORIES = [
 ];
 
 export const NewsScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const {
     news,
     loading,
@@ -72,10 +74,10 @@ export const NewsScreen = ({ navigation }: any) => {
 
   const renderHeader = () => (
     <View style={styles.topNav}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7} accessibilityLabel={t('accessibility.back_button')}>
         <ArrowLeft size={24} color={Colors.text.primary} />
       </TouchableOpacity>
-      <Text style={styles.navTitle}>Agricultural News</Text>
+      <Text style={styles.navTitle}>{t('news.agriNews')}</Text>
       <View style={{ width: 40 }} />
     </View>
   );
@@ -87,15 +89,16 @@ export const NewsScreen = ({ navigation }: any) => {
         <TextInput
           value={searchInput}
           onChangeText={setSearchInput}
-          placeholder="Search agriculture news..."
+          placeholder={t('news.searchPlaceholder')}
           placeholderTextColor={Colors.text.secondary}
           style={styles.searchInput}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
+          accessibilityLabel={t('accessibility.search_input')}
         />
         {searchInput.length > 0 && (
-          <TouchableOpacity onPress={handleClearSearch} style={styles.clearBtn} activeOpacity={0.7}>
+          <TouchableOpacity onPress={handleClearSearch} style={styles.clearBtn} activeOpacity={0.7} accessibilityLabel={t('accessibility.clear_search')}>
             <X size={18} color={Colors.text.secondary} />
           </TouchableOpacity>
         )}
@@ -112,6 +115,7 @@ export const NewsScreen = ({ navigation }: any) => {
       >
         {CATEGORIES.map((cat) => {
           const isActive = category === cat;
+          const translatedCat = t(`buyer.categories.${cat}`, { defaultValue: cat });
           return (
             <TouchableOpacity
               key={cat}
@@ -128,7 +132,7 @@ export const NewsScreen = ({ navigation }: any) => {
                   isActive && styles.activeCategoryText
                 ]}
               >
-                {cat}
+                {translatedCat}
               </Text>
             </TouchableOpacity>
           );
@@ -142,7 +146,7 @@ export const NewsScreen = ({ navigation }: any) => {
       return (
         <View style={styles.offlineBanner}>
           <WifiOff size={16} color="#E53935" />
-          <Text style={styles.offlineText}>Viewing offline cache. Some articles may be outdated.</Text>
+          <Text style={styles.offlineText}>{t('news.cacheWarning')}</Text>
         </View>
       );
     }
@@ -183,7 +187,7 @@ export const NewsScreen = ({ navigation }: any) => {
     if (error && news.length === 0) {
       return (
         <ErrorState 
-          title="Network Connection Failed" 
+          title={t('common.error')} 
           message={error} 
           onRetry={retry} 
           style={{ flex: 1, marginTop: 40 }}
@@ -217,14 +221,10 @@ export const NewsScreen = ({ navigation }: any) => {
         ListFooterComponent={renderFooter()}
         ListEmptyComponent={
           <EmptyState
-            title="No News Found"
-            message={
-              searchInput.trim().length > 0
-                ? `We couldn't find any articles matching "${searchInput}" in category "${category}".`
-                : `No agricultural news currently available in category "${category}".`
-            }
+            title={t('news.noNewsTitle')}
+            message={t('news.noNewsDesc')}
             onRetry={retry}
-            retryText="Refresh News"
+            retryText={t('common.retry')}
             style={{ marginTop: 60 }}
           />
         }
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   searchIcon: {
-    marginRight: 8,
+    marginEnd: 8,
   },
   searchInput: {
     flex: 1,

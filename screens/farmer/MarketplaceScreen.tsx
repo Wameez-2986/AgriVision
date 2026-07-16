@@ -5,10 +5,12 @@ import { Search, Plus, Filter, ArrowLeft } from 'lucide-react-native';
 import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { ProductCard } from '../../components/ProductCard';
+import { useTranslation } from 'react-i18next';
 
 const CATEGORIES = ['All', 'Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
 
 export const MarketplaceScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,7 +50,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
       onPress={() => setActiveCategory(item)}
     >
       <Text style={[styles.categoryText, activeCategory === item && styles.categoryTextActive]}>
-        {item}
+        {t(`buyer.categories.${item}`, { defaultValue: item })}
       </Text>
     </TouchableOpacity>
   );
@@ -56,10 +58,10 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Marketplace</Text>
+        <Text style={styles.navTitle}>{t('buyer.marketplace')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -68,13 +70,14 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           <Search color={Colors.text.secondary} size={20} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search products..."
+            placeholder={t('buyer.searchProducts')}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={Colors.text.secondary}
+            accessibilityLabel={t('accessibility.search_input')}
           />
         </View>
-        <TouchableOpacity style={styles.filterBtn}>
+        <TouchableOpacity style={styles.filterBtn} accessibilityLabel={t('accessibility.filter_btn')}>
           <Filter color={Colors.primary} size={20} />
         </TouchableOpacity>
       </View>
@@ -110,7 +113,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           }
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.emptyText}>No products found.</Text>
+              <Text style={styles.emptyText}>{t('buyer.emptyMarket')}</Text>
             </View>
           }
         />
@@ -119,6 +122,8 @@ export const MarketplaceScreen = ({ navigation }: any) => {
       <TouchableOpacity
         style={styles.fab}
         onPress={() => navigation.navigate('AddProductScreen')}
+        accessibilityLabel={t('farmer.addProduct')}
+        accessibilityRole="button"
       >
         <Plus color="#fff" size={28} />
       </TouchableOpacity>
@@ -168,7 +173,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   searchIcon: {
-    marginRight: 8,
+    marginEnd: 8,
   },
   searchInput: {
     flex: 1,
@@ -195,7 +200,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: Colors.background,
-    marginRight: 8,
+    marginEnd: 8,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -225,7 +230,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     bottom: 24,
-    right: 24,
+    end: 24,
     width: 60,
     height: 60,
     borderRadius: 30,

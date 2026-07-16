@@ -5,10 +5,12 @@ import { ArrowLeft } from 'lucide-react-native';
 import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { SubsidyCard } from '../../components/SubsidyCard';
+import { useTranslation } from 'react-i18next';
 
 const TYPES = ['All', 'Central', 'State'];
 
 export const SubsidiesScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [subsidies, setSubsidies] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeType, setActiveType] = useState('All');
@@ -40,10 +42,10 @@ export const SubsidiesScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Gov. Subsidies</Text>
+        <Text style={styles.navTitle}>{t('subsidies.govSubsidies')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -55,7 +57,9 @@ export const SubsidiesScreen = ({ navigation }: any) => {
               style={[styles.chip, activeType === type && styles.chipActive]}
               onPress={() => setActiveType(type)}
             >
-              <Text style={[styles.chipText, activeType === type && styles.chipTextActive]}>{type}</Text>
+              <Text style={[styles.chipText, activeType === type && styles.chipTextActive]}>
+                {t(`subsidies.types.${type}`, { defaultValue: type })}
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -73,7 +77,7 @@ export const SubsidiesScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.listContainer}
         ListEmptyComponent={
           <View style={styles.center}>
-            <Text style={styles.emptyText}>No subsidies found.</Text>
+            <Text style={styles.emptyText}>{t('subsidies.noSubsidies')}</Text>
           </View>
         }
       />

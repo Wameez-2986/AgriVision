@@ -14,10 +14,12 @@ import { useSignIn } from '@clerk/clerk-expo';
 import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { useTranslation } from 'react-i18next';
 
 export const ResetPasswordScreen = ({ route, navigation }: any) => {
+  const { t } = useTranslation();
   const { email } = route.params || {};
-  const { signIn } = useSignIn();
+  const { signIn } = useSignIn() as any;
 
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -27,15 +29,15 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
   const handleResetPassword = async () => {
     if (!signIn) return;
     if (!code || !password || !confirmPassword) {
-      Alert.alert('Validation Error', 'Please fill in all fields.');
+      Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert('Validation Error', 'Passwords do not match.');
+      Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
     if (password.length < 8) {
-      Alert.alert('Validation Error', 'Password must be at least 8 characters long.');
+      Alert.alert(t('common.error'), t('validation.password_too_short', { defaultValue: 'Password must be at least 8 characters long.' }));
       return;
     }
 
@@ -59,26 +61,26 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
 
       if (signIn.status === 'complete') {
         await signIn.finalize({
-          navigate: ({ session }) => {
+          navigate: ({ session }: any) => {
             // Success! The session is finalized, and AuthContext will synchronize automatically.
           },
         });
         Alert.alert(
-          'Success', 
-          'Your password has been reset successfully!',
-          [{ text: 'OK' }]
+          t('common.success'), 
+          t('auth.resetSuccess', { defaultValue: 'Your password has been reset successfully!' }),
+          [{ text: t('common.ok') }]
         );
       } else {
         console.error('Password reset status incomplete:', signIn.status);
-        Alert.alert('Reset Incomplete', 'Could not complete the password reset. Please try again.');
+        Alert.alert(t('common.error'), t('auth.resetIncomplete', { defaultValue: 'Could not complete the password reset. Please try again.' }));
       }
     } catch (err: any) {
       console.error('Reset Password Error:', err);
-      let errMsg = 'Failed to reset password. Please check the code and try again.';
+      let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to reset password. Please check the code and try again.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;
       }
-      Alert.alert('Reset Failed', errMsg);
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setLoading(false);
     }
@@ -94,19 +96,25 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
           <TouchableOpacity 
             onPress={() => navigation.navigate('Login')}
             style={styles.backLink}
+            accessibilityLabel={t('accessibility.back_button')}
           >
-            <Text style={styles.backLinkText}>Cancel</Text>
+            <Text style={styles.backLinkText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
 
           <View style={styles.header}>
-            <Text style={styles.title}>New Password</Text>
-            <Text style={styles.subtext}>Enter the code sent to {email || 'your email'} and choose your new password</Text>
+            <Text style={styles.title}>{t('auth.resetPasswordTitle', { defaultValue: 'New Password' })}</Text>
+            <Text style={styles.subtext}>
+              {t('auth.resetPasswordDesc', { 
+                defaultValue: `Enter the verification code sent to ${email || 'your email'} and choose your new password`,
+                email: email || t('auth.emailLabel')
+              })}
+            </Text>
           </View>
 
           <View style={styles.form}>
             <InputField
-              label="Verification Code"
-              placeholder="Enter 6-digit code"
+              label={t('auth.codeLabel')}
+              placeholder={t('auth.codePlaceholder')}
               keyboardType="numeric"
               maxLength={6}
               value={code}
@@ -115,8 +123,8 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             />
 
             <InputField
-              label="New Password"
-              placeholder="Minimum 8 characters"
+              label={t('auth.newPasswordLabel')}
+              placeholder={t('auth.passwordPlaceholder', { defaultValue: 'Minimum 8 characters' })}
               secureTextEntry={true}
               autoCapitalize="none"
               value={password}
@@ -125,8 +133,8 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             />
 
             <InputField
-              label="Confirm New Password"
-              placeholder="Retype new password"
+              label={t('auth.confirmPasswordLabel')}
+              placeholder={t('auth.confirmPasswordPlaceholder')}
               secureTextEntry={true}
               autoCapitalize="none"
               value={confirmPassword}
@@ -135,7 +143,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             />
 
             <PrimaryButton 
-              title="Reset Password"
+              title={t('auth.resetPassword')}
               onPress={handleResetPassword}
               loading={loading}
               style={styles.button}
@@ -160,7 +168,7 @@ const styles = StyleSheet.create({
   backLink: {
     position: 'absolute',
     top: 20,
-    left: 20,
+    start: 20,
     zIndex: 10,
   },
   backLinkText: {

@@ -76,7 +76,10 @@ export const BuyerProductsScreen = () => {
 
   const handleCall = (phone: string) => Linking.openURL(`tel:${phone}`);
   const handleWhatsApp = (phone: string, productName: string) => {
-    const msg = `Namaste! I am interested in buying ${productName} through KisanSeva. Is it still available?`;
+    const msg = t('buyer.whatsappMessage', {
+      defaultValue: `Namaste! I am interested in buying ${productName} through KisanSeva. Is it still available?`,
+      productName
+    });
     Linking.openURL(`whatsapp://send?phone=91${phone}&text=${encodeURIComponent(msg)}`);
   };
 
@@ -92,7 +95,7 @@ export const BuyerProductsScreen = () => {
           <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
           <View style={styles.priceContainer}>
             <Text style={styles.productPrice}>₹{item.price}</Text>
-            <Text style={styles.unitText}>/{item.unit}</Text>
+            <Text style={styles.unitText}>/{t(`farmer.units.${item.unit}`, { defaultValue: item.unit })}</Text>
           </View>
           <View style={styles.locationWrapper}>
             <MapPin size={12} color={Colors.text.secondary} />
@@ -100,7 +103,7 @@ export const BuyerProductsScreen = () => {
           </View>
           <View style={styles.cardFooter}>
             <View style={styles.stockBadge}>
-              <Text style={styles.stockBadgeText}>{item.quantity} {item.unit} {t('buyer.left')}</Text>
+              <Text style={styles.stockBadgeText}>{item.quantity} {t(`farmer.units.${item.unit}`, { defaultValue: item.unit })} {t('buyer.left')}</Text>
             </View>
             <View style={styles.viewCircle}>
                <ArrowRight size={14} color="#FFF" strokeWidth={3} />
@@ -115,7 +118,7 @@ export const BuyerProductsScreen = () => {
     <SafeAreaView style={styles.container}>
       <View style={styles.stickyHeader}>
         <AppHeader 
-          title={t('Buyer Marketplace')} 
+          title={t('buyer.marketplace')} 
           rightAction={
             <TouchableOpacity style={styles.cartIcon}>
               <ShoppingCart size={24} color={Colors.primary} />
@@ -153,7 +156,7 @@ export const BuyerProductsScreen = () => {
                 <Text style={[
                   styles.catText,
                   selectedCategory === cat && styles.catTextActive
-                ]}>{t(`buyer.categories.${cat}`)}</Text>
+                ]}>{t(`buyer.categories.${cat}`, { defaultValue: cat })}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -212,7 +215,7 @@ export const BuyerProductsScreen = () => {
                       <View style={styles.sheetBadgeRow}>
                         <View style={styles.sheetCatTag}>
                           <Tag size={12} color={Colors.primary} />
-                          <Text style={styles.catTagTxt}>{selectedProduct.category}</Text>
+                          <Text style={styles.catTagTxt}>{t(`buyer.categories.${selectedProduct.category}`, { defaultValue: selectedProduct.category })}</Text>
                         </View>
                       </View>
                     </View>
@@ -220,11 +223,11 @@ export const BuyerProductsScreen = () => {
                     <View style={styles.priceBox}>
                       <View>
                         <Text style={styles.priceLabel}>{t('buyer.bestPrice')}</Text>
-                        <Text style={styles.priceVal}>₹{selectedProduct.price}<Text style={styles.priceUnit}>/{selectedProduct.unit}</Text></Text>
+                        <Text style={styles.priceVal}>₹{selectedProduct.price}<Text style={styles.priceUnit}>/{t(`farmer.units.${selectedProduct.unit}`, { defaultValue: selectedProduct.unit })}</Text></Text>
                       </View>
                       <View style={styles.stockBox}>
                         <Text style={styles.stockLabel}>{t('buyer.stock')}</Text>
-                        <Text style={styles.stockVal}>{selectedProduct.quantity} {selectedProduct.unit}</Text>
+                        <Text style={styles.stockVal}>{selectedProduct.quantity} {t(`farmer.units.${selectedProduct.unit}`, { defaultValue: selectedProduct.unit })}</Text>
                       </View>
                     </View>
 
@@ -238,7 +241,11 @@ export const BuyerProductsScreen = () => {
 
                     <Text style={styles.aboutTitle}>{t('buyer.description')}</Text>
                     <Text style={styles.aboutText}>
-                      This premium {selectedProduct.name} is grown using sustainable practices in {selectedProduct.location}. Verified for quality and freshness by KisanSeva inspectors.
+                      {t('buyer.productDescriptionTemplate', {
+                        defaultValue: `This premium ${selectedProduct.name} is grown using sustainable practices in ${selectedProduct.location}. Verified for quality and freshness by KisanSeva inspectors.`,
+                        productName: selectedProduct.name,
+                        location: selectedProduct.location
+                      })}
                     </Text>
 
                     <View style={styles.sheetActions}>
@@ -296,9 +303,9 @@ const styles = StyleSheet.create({
     height: 52,
     marginBottom: 16,
   },
-  searchInput: { flex: 1, marginLeft: 12, fontSize: 15, color: Colors.text.primary, fontWeight: '500' },
+  searchInput: { flex: 1, marginStart: 12, fontSize: 15, color: Colors.text.primary, fontWeight: '500' },
   categoryPicker: { marginTop: 4 },
-  categoryList: { gap: 12, paddingRight: 20 },
+  categoryList: { gap: 12, paddingEnd: 20 },
   catChip: {
     paddingHorizontal: 20,
     paddingVertical: 10,
@@ -326,7 +333,7 @@ const styles = StyleSheet.create({
   productName: { fontSize: 15, fontWeight: '800', color: Colors.text.primary, marginBottom: 4 },
   priceContainer: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 8 },
   productPrice: { fontSize: 18, fontWeight: '900', color: Colors.primary },
-  unitText: { fontSize: 12, color: Colors.text.secondary, marginLeft: 2, marginBottom: 2 },
+  unitText: { fontSize: 12, color: Colors.text.secondary, marginStart: 2, marginBottom: 2 },
   locationWrapper: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 12 },
   locationLabel: { fontSize: 11, color: Colors.text.secondary, fontWeight: '600', flex: 1 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

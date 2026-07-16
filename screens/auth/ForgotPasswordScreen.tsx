@@ -15,16 +15,18 @@ import { useSignIn } from '@clerk/clerk-expo';
 import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { useTranslation } from 'react-i18next';
 
 export const ForgotPasswordScreen = ({ navigation }: any) => {
-  const { signIn } = useSignIn();
+  const { t } = useTranslation();
+  const { signIn } = useSignIn() as any;
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleRequestReset = async () => {
     if (!signIn) return;
     if (!email) {
-      Alert.alert('Validation Error', 'Please enter your email address.');
+      Alert.alert(t('common.error'), t('validation.email_required', { defaultValue: 'Please enter your email address.' }));
       return;
     }
 
@@ -37,22 +39,22 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
       await signIn.resetPasswordEmailCode.sendCode();
 
       Alert.alert(
-        'Code Sent', 
-        'A 6-digit password reset verification code has been sent to your email.',
+        t('auth.codeSent', { defaultValue: 'Code Sent' }), 
+        t('auth.resetCodeSentDesc', { defaultValue: 'A 6-digit password reset verification code has been sent to your email.' }),
         [
           { 
-            text: 'OK', 
+            text: t('common.ok'), 
             onPress: () => navigation.navigate('ResetPassword', { email }) 
           }
         ]
       );
     } catch (err: any) {
       console.error('Forgot Password Request Error:', err);
-      let errMsg = 'Failed to send reset code.';
+      let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to send reset code.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;
       }
-      Alert.alert('Request Failed', errMsg);
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setLoading(false);
     }
@@ -68,8 +70,9 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
           <TouchableOpacity 
             onPress={() => navigation.navigate('Login')}
             style={styles.backLink}
+            accessibilityLabel={t('accessibility.back_button')}
           >
-            <Text style={styles.backLinkText}>Back to Login</Text>
+            <Text style={styles.backLinkText}>{t('auth.backToLogin', { defaultValue: 'Back to Login' })}</Text>
           </TouchableOpacity>
 
           <View style={styles.header}>
@@ -80,14 +83,14 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
                 resizeMode="contain"
               />
             </View>
-            <Text style={styles.appName}>Reset Password</Text>
-            <Text style={styles.subtext}>Enter your email to receive a password reset verification code</Text>
+            <Text style={styles.appName}>{t('auth.forgotPassword', { defaultValue: 'Reset Password' })}</Text>
+            <Text style={styles.subtext}>{t('auth.forgotPasswordDesc', { defaultValue: 'Enter your email to receive a password reset verification code' })}</Text>
           </View>
 
           <View style={styles.form}>
             <InputField
-              label="Email Address"
-              placeholder="Enter your email"
+              label={t('auth.emailLabel')}
+              placeholder={t('auth.emailPlaceholder')}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -96,7 +99,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
             />
 
             <PrimaryButton 
-              title="Send Verification Code"
+              title={t('auth.sendCode')}
               onPress={handleRequestReset}
               loading={loading}
               style={styles.button}
@@ -121,7 +124,7 @@ const styles = StyleSheet.create({
   backLink: {
     position: 'absolute',
     top: 20,
-    left: 20,
+    start: 20,
     zIndex: 10,
   },
   backLinkText: {

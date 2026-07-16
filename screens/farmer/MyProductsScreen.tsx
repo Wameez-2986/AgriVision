@@ -6,8 +6,10 @@ import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { ProductCard } from '../../components/ProductCard';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 export const MyProductsScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,10 +37,10 @@ export const MyProductsScreen = ({ navigation }: any) => {
   }, [navigation]);
 
   const handleDelete = (id: string) => {
-    Alert.alert('Delete Product', 'Are you sure you want to delete this product?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('farmer.deleteTitle'), t('farmer.deleteConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete', { defaultValue: 'Delete' }),
         style: 'destructive',
         onPress: async () => {
           await api.deleteProduct(id);
@@ -59,10 +61,10 @@ export const MyProductsScreen = ({ navigation }: any) => {
 
   const renderHeader = () => (
     <View style={styles.topNav}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
         <ArrowLeft size={24} color={Colors.text.primary} />
       </TouchableOpacity>
-      <Text style={styles.navTitle}>My Products</Text>
+      <Text style={styles.navTitle}>{t('farmer.myProducts')}</Text>
       <View style={{ width: 40 }} />
     </View>
   );
@@ -99,7 +101,7 @@ export const MyProductsScreen = ({ navigation }: any) => {
         }
         ListEmptyComponent={
           <View style={styles.center}>
-            <Text style={styles.emptyText}>You haven't listed any products yet.</Text>
+            <Text style={styles.emptyText}>{t('farmer.noProducts')}</Text>
           </View>
         }
       />

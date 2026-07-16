@@ -20,19 +20,21 @@ import {
   Info
 } from 'lucide-react-native';
 import { Colors, Theme } from '../../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 type TabType = 'general' | 'farmers' | 'buyers' | 'disclaimers';
 
 export const TermsOfUseScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>('general');
 
   const tabs = [
-    { id: 'general', label: 'General', icon: <User size={16} /> },
-    { id: 'farmers', label: 'Farmers', icon: <Sprout size={16} /> },
-    { id: 'buyers', label: 'Buyers', icon: <ShoppingBag size={16} /> },
-    { id: 'disclaimers', label: 'Disclaimers', icon: <AlertTriangle size={16} /> }
+    { id: 'general', label: t('common.general', { defaultValue: 'General' }), icon: <User size={16} /> },
+    { id: 'farmers', label: t('auth.iAmFarmer', { defaultValue: 'Farmers' }), icon: <Sprout size={16} /> },
+    { id: 'buyers', label: t('auth.iAmBuyer', { defaultValue: 'Buyers' }), icon: <ShoppingBag size={16} /> },
+    { id: 'disclaimers', label: t('common.disclaimers', { defaultValue: 'Disclaimers' }), icon: <AlertTriangle size={16} /> }
   ];
 
   const renderContent = () => {
@@ -43,65 +45,65 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
             <View style={styles.introCard}>
               <BookOpen size={24} color={Colors.primary} />
               <Text style={styles.introText}>
-                Kisan Seva operates a platform designed to connect agricultural producers with commercial buyers in India.
+                {t('legal.termsIntro', { defaultValue: 'Kisan Seva operates a platform designed to connect agricultural producers with commercial buyers in India.' })}
               </Text>
             </View>
 
-            <Text style={styles.subHeading}>1. User Eligibility</Text>
+            <Text style={styles.subHeading}>{t('legal.generalSub1', { defaultValue: '1. User Eligibility' })}</Text>
             <Text style={styles.paragraph}>
-              You must be at least 18 years old and hold the legal capacity to enter into binding agreements under Indian law. By using Kisan Seva, you represent and warrant that you meet these eligibility requirements.
+              {t('legal.generalText1', { defaultValue: 'You must be at least 18 years old and hold the legal capacity to enter into binding agreements under Indian law. By using Kisan Seva, you represent and warrant that you meet these eligibility requirements.' })}
             </Text>
 
-            <Text style={styles.subHeading}>2. Authentication & Security</Text>
+            <Text style={styles.subHeading}>{t('legal.generalSub2', { defaultValue: '2. Authentication & Security' })}</Text>
             <Text style={styles.paragraph}>
-              Registration is securely completed through One-Time Password (OTP) validation sent directly to your active Indian mobile number.
+              {t('legal.generalText2', { defaultValue: 'Registration is securely completed through One-Time Password (OTP) validation sent directly to your active Indian mobile number.' })}
             </Text>
-            <Text style={styles.bulletItem}>• You are solely responsible for all activities and transactions executed under your mobile number profile.</Text>
-            <Text style={styles.bulletItem}>• You agree not to transfer, share, or sell your account credentials to any third party.</Text>
+            <Text style={styles.bulletItem}>• {t('legal.generalBullet2_1', { defaultValue: 'You are solely responsible for all activities and transactions executed under your mobile number profile.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.generalBullet2_2', { defaultValue: 'You agree not to transfer, share, or sell your account credentials to any third party.' })}</Text>
 
-            <Text style={styles.subHeading}>3. Prohibited Platform Conduct</Text>
-            <Text style={styles.bulletItem}>• Impersonating any other individual, farmer, or buyer on the platform.</Text>
-            <Text style={styles.bulletItem}>• Posting fraudulent, inaccurate, misleading, or deceptive details.</Text>
-            <Text style={styles.bulletItem}>• Utilizing automated scrapers, bots, or script crawlers to collect platform details.</Text>
+            <Text style={styles.subHeading}>{t('legal.generalSub3', { defaultValue: '3. Prohibited Platform Conduct' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.generalBullet3_1', { defaultValue: 'Impersonating any other individual, farmer, or buyer on the platform.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.generalBullet3_2', { defaultValue: 'Posting fraudulent, inaccurate, misleading, or deceptive details.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.generalBullet3_3', { defaultValue: 'Utilizing automated scrapers, bots, or script crawlers to collect platform details.' })}</Text>
           </View>
         );
       case 'farmers':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.subHeading}>1. Mandatory KYC Verification</Text>
+            <Text style={styles.subHeading}>{t('legal.farmerSub1', { defaultValue: '1. Mandatory KYC Verification' })}</Text>
             <Text style={styles.paragraph}>
-              All Farmers wishing to list crop inventories must complete our comprehensive digital KYC (Know Your Customer) process.
+              {t('legal.farmerText1', { defaultValue: 'All Farmers wishing to list crop inventories must complete our comprehensive digital KYC (Know Your Customer) process.' })}
             </Text>
-            <Text style={styles.bulletItem}>• **Truthfulness:** You agree to submit highly accurate personal names, date of birth, village names, Gram Panchayat coordinates, and contact details.</Text>
-            <Text style={styles.bulletItem}>• **Updates:** If any details change (such as farm coordinates or crop specialties), you must proactively update your KYC details under the Profile section.</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.truthfulness', { defaultValue: 'Truthfulness' })}:** {t('legal.farmerBullet1_1', { defaultValue: 'You agree to submit highly accurate personal names, date of birth, village names, Gram Panchayat coordinates, and contact details.' })}</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.updates', { defaultValue: 'Updates' })}:** {t('legal.farmerBullet1_2', { defaultValue: 'If any details change (such as farm coordinates or crop specialties), you must proactively update your KYC details under the Profile section.' })}</Text>
 
-            <Text style={styles.subHeading}>2. Crop Listings Integrity</Text>
+            <Text style={styles.subHeading}>{t('legal.farmerSub2', { defaultValue: '2. Crop Listings Integrity' })}</Text>
             <Text style={styles.paragraph}>
-              Farmers are held legally responsible for all inventories posted on the platform:
+              {t('legal.farmerText2', { defaultValue: 'Farmers are held legally responsible for all inventories posted on the platform:' })}
             </Text>
-            <Text style={styles.bulletItem}>• Crop prices, quantities, listing units, categories, and locations must reflect actual availabilities.</Text>
-            <Text style={styles.bulletItem}>• Crop images uploaded must be real, recent, and unaltered representations of the crops being traded.</Text>
-            <Text style={styles.bulletItem}>• Listed products must be owned directly by the listing farmer and free from any external legal claims or debts.</Text>
+            <Text style={styles.bulletItem}>• {t('legal.farmerBullet2_1', { defaultValue: 'Crop prices, quantities, listing units, categories, and locations must reflect actual availabilities.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.farmerBullet2_2', { defaultValue: 'Crop images uploaded must be real, recent, and unaltered representations of the crops being traded.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.farmerBullet2_3', { defaultValue: 'Listed products must be owned directly by the listing farmer and free from any external legal claims or debts.' })}</Text>
           </View>
         );
       case 'buyers':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.subHeading}>1. Fair and Ethical Trade</Text>
+            <Text style={styles.subHeading}>{t('legal.buyerSub1', { defaultValue: '1. Fair and Ethical Trade' })}</Text>
             <Text style={styles.paragraph}>
-              Buyers registered on Kisan Seva are expected to support rural ecosystems through fair and transparent trading practices.
+              {t('legal.buyerText1', { defaultValue: 'Buyers registered on Kisan Seva are expected to support rural ecosystems through fair and transparent trading practices.' })}
             </Text>
 
-            <Text style={styles.subHeading}>2. Data Privacy Constraints</Text>
+            <Text style={styles.subHeading}>{t('legal.buyerSub2', { defaultValue: '2. Data Privacy Constraints' })}</Text>
             <Text style={styles.paragraph}>
-              Farmers publish contact details (including phone numbers) to allow direct trade communication.
+              {t('legal.buyerText2', { defaultValue: 'Farmers publish contact details (including phone numbers) to allow direct trade communication.' })}
             </Text>
-            <Text style={styles.bulletItem}>• You are strictly prohibited from harvesting, downloading, or compile-storing farmer phone lists for cold marketing, sales, or third-party redistributions.</Text>
-            <Text style={styles.bulletItem}>• Farmer coordinates must only be used to facilitate genuine crop purchases.</Text>
+            <Text style={styles.bulletItem}>• {t('legal.buyerBullet2_1', { defaultValue: 'You are strictly prohibited from harvesting, downloading, or compile-storing farmer phone lists for cold marketing, sales, or third-party redistributions.' })}</Text>
+            <Text style={styles.bulletItem}>• {t('legal.buyerBullet2_2', { defaultValue: 'Farmer coordinates must only be used to facilitate genuine crop purchases.' })}</Text>
 
-            <Text style={styles.subHeading}>3. Direct Commercial Responsibilities</Text>
+            <Text style={styles.subHeading}>{t('legal.buyerSub3', { defaultValue: '3. Direct Commercial Responsibilities' })}</Text>
             <Text style={styles.paragraph}>
-              All negotiations regarding crop prices, transport costs, cargo pick-up, payment structures, and trade terms are settled strictly between the buyer and the farmer directly.
+              {t('legal.buyerText3', { defaultValue: 'All negotiations regarding crop prices, transport costs, cargo pick-up, payment structures, and trade terms are settled strictly between the buyer and the farmer directly.' })}
             </Text>
           </View>
         );
@@ -109,25 +111,25 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
         return (
           <View style={styles.tabContent}>
             <View style={styles.disclaimerBox}>
-              <Text style={styles.disclaimerBoxTitle}>CRITICAL ADVISORY DISCLAIMER</Text>
+              <Text style={styles.disclaimerBoxTitle}>{t('legal.disclaimerTitle', { defaultValue: 'CRITICAL ADVISORY DISCLAIMER' })}</Text>
               <Text style={styles.disclaimerBoxText}>
-                All agricultural news, government subsidies details, weather forecasts (via OpenWeather), and crop disease AI diagnostics (via Plant.id) are for informational and advisory support purposes only.
+                {t('legal.disclaimerText', { defaultValue: 'All agricultural news, government subsidies details, weather forecasts (via OpenWeather), and crop disease AI diagnostics (via Plant.id) are for informational and advisory support purposes only.' })}
               </Text>
             </View>
 
-            <Text style={styles.subHeading}>1. Platform Role & Transaction Disclaimer</Text>
+            <Text style={styles.subHeading}>{t('legal.disclaimerSub1', { defaultValue: '1. Platform Role & Transaction Disclaimer' })}</Text>
             <Text style={styles.paragraph}>
-              Kisan Seva acts strictly as a neutral classifieds matchmaking engine. We do not act as an escrow agent, agricultural inspector, broker, or transaction insurer. We make no representations regarding the quality, biological safety, weights, or merchantability of listed crops.
+              {t('legal.disclaimerText1', { defaultValue: 'Kisan Seva acts strictly as a neutral classifieds matchmaking engine. We do not act as an escrow agent, agricultural inspector, broker, or transaction insurer. We make no representations regarding the quality, biological safety, weights, or merchantability of listed crops.' })}
             </Text>
 
-            <Text style={styles.subHeading}>2. Advisory Limitations</Text>
-            <Text style={styles.bulletItem}>• **Weather Forecaster:** Forecasts are supplied by OpenWeather API. We are not responsible for deviations, sudden storms, or incorrect data readings.</Text>
-            <Text style={styles.bulletItem}>• **AI Disease Diagnostics:** Crop scans are mathematical probabilities generated using Plant.id. They are not professional agronomic certifications. Always verify chemical or biological treatment recipes with certified agricultural extensions before execution.</Text>
-            <Text style={styles.bulletItem}>• **No Crop Liability:** Kisan Seva is NOT liable for any crop death, yield failure, financial trading loss, or direct/indirect damages arising from reliance on platform services.</Text>
+            <Text style={styles.subHeading}>{t('legal.disclaimerSub2', { defaultValue: '2. Advisory Limitations' })}</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.weatherForecaster', { defaultValue: 'Weather Forecaster' })}:** {t('legal.disclaimerBullet2_1', { defaultValue: 'Forecasts are supplied by OpenWeather API. We are not responsible for deviations, sudden storms, or incorrect data readings.' })}</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.aiDiagnostics', { defaultValue: 'AI Disease Diagnostics' })}:** {t('legal.disclaimerBullet2_2', { defaultValue: 'Crop scans are mathematical probabilities generated using Plant.id. They are not professional agronomic certifications. Always verify chemical or biological treatment recipes with certified agricultural extensions before execution.' })}</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.noCropLiability', { defaultValue: 'No Crop Liability' })}:** {t('legal.disclaimerBullet2_3', { defaultValue: 'Kisan Seva is NOT liable for any crop death, yield failure, financial trading loss, or direct/indirect damages arising from reliance on platform services.' })}</Text>
 
-            <Text style={styles.subHeading}>3. Jurisdiction & Governing Law</Text>
+            <Text style={styles.subHeading}>{t('legal.disclaimerSub3', { defaultValue: '3. Jurisdiction & Governing Law' })}</Text>
             <Text style={styles.paragraph}>
-              These terms are governed strictly by the **laws of India**. Any dispute, claim, or transaction litigation arising under these terms shall reside exclusively inside the competent courts of Raipur, Chhattisgarh, India.
+              {t('legal.disclaimerText3', { defaultValue: 'These terms are governed strictly by the laws of India. Any dispute, claim, or transaction litigation arising under these terms shall reside exclusively inside the competent courts of Raipur, Chhattisgarh, India.' })}
             </Text>
           </View>
         );
@@ -142,8 +144,8 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
         <View style={styles.titleContainer}>
-          <Scale size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.headerTitle}>Terms of Use</Text>
+          <Scale size={20} color={Colors.primary} style={{ marginEnd: 6 }} />
+          <Text style={styles.headerTitle}>{t('legal.terms_title')}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -175,7 +177,7 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
         <View style={styles.subHeader}>
           <Info size={16} color={Colors.text.secondary} />
           <Text style={styles.subHeaderText}>
-            Please review the legal rules governing our marketplace and advisory services.
+            {t('legal.termsSubHeader', { defaultValue: 'Please review the legal rules governing our marketplace and advisory services.' })}
           </Text>
         </View>
 
@@ -183,11 +185,11 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
 
         {/* Action / Acceptance Footer Card */}
         <View style={styles.acceptanceCard}>
-          <Text style={styles.acceptanceTitle}>Agreement and Compliance</Text>
+          <Text style={styles.acceptanceTitle}>{t('legal.agreementAndCompliance', { defaultValue: 'Agreement and Compliance' })}</Text>
           <Text style={styles.acceptanceDesc}>
-            By utilizing the Kisan Seva application, you fully acknowledge, understand, and agree to follow these Terms.
+            {t('legal.termsAcceptanceDesc', { defaultValue: 'By utilizing the Kisan Seva application, you fully acknowledge, understand, and agree to follow these Terms.' })}
           </Text>
-          <Text style={styles.lastUpdated}>Last Updated: May 30, 2026</Text>
+          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: May 30, 2026' })}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -332,7 +334,7 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     lineHeight: 20,
     fontWeight: '500',
-    paddingLeft: 8,
+    paddingStart: 8,
     marginBottom: 8,
   },
   disclaimerBox: {

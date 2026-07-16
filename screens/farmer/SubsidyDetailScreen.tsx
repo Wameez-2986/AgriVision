@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { CheckSquare, ExternalLink, ShieldCheck, FileText, Pickaxe } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Colors } from '../../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 export const SubsidyDetailScreen = ({ route }: any) => {
+  const { t } = useTranslation();
   const { subsidy } = route.params;
 
   const handleApply = async () => {
@@ -20,7 +22,7 @@ export const SubsidyDetailScreen = ({ route }: any) => {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{subsidy.type}</Text>
+            <Text style={styles.badgeText}>{t(`subsidies.types.${subsidy.type}`, { defaultValue: subsidy.type })}</Text>
           </View>
           <Text style={styles.title}>{subsidy.name}</Text>
           <Text style={styles.ministry}>{subsidy.ministry}</Text>
@@ -31,7 +33,7 @@ export const SubsidyDetailScreen = ({ route }: any) => {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Pickaxe size={20} color={Colors.primary} />
-              <Text style={styles.sectionTitle}>Benefits</Text>
+              <Text style={styles.sectionTitle}>{t('subsidies.benefits')}</Text>
             </View>
             <View style={styles.benefitCard}>
               <Text style={styles.benefitText}>{subsidy.benefit}</Text>
@@ -42,7 +44,7 @@ export const SubsidyDetailScreen = ({ route }: any) => {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <ShieldCheck size={20} color={Colors.accent} />
-              <Text style={styles.sectionTitle}>Eligibility Criteria</Text>
+              <Text style={styles.sectionTitle}>{t('subsidies.eligibilityCriteria')}</Text>
             </View>
             <View style={styles.listCard}>
               {subsidy.eligibility.map((item: string, index: number) => (
@@ -52,11 +54,11 @@ export const SubsidyDetailScreen = ({ route }: any) => {
                 </View>
               ))}
               <View style={styles.specRow}>
-                <Text style={styles.specLabel}>Land Size:</Text>
+                <Text style={styles.specLabel}>{t('subsidies.landSize')}</Text>
                 <Text style={styles.specVal}>{subsidy.landSize}</Text>
               </View>
               <View style={styles.specRow}>
-                <Text style={styles.specLabel}>Income Group:</Text>
+                <Text style={styles.specLabel}>{t('subsidies.incomeGroup')}</Text>
                 <Text style={styles.specVal}>{subsidy.incomeGroup}</Text>
               </View>
             </View>
@@ -65,7 +67,7 @@ export const SubsidyDetailScreen = ({ route }: any) => {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <FileText size={20} color={Colors.secondary} />
-              <Text style={styles.sectionTitle}>Required Documents</Text>
+              <Text style={styles.sectionTitle}>{t('subsidies.requiredDocuments')}</Text>
             </View>
             <View style={styles.listCard}>
               {subsidy.requiredDocs.map((doc: string, index: number) => (
@@ -82,8 +84,8 @@ export const SubsidyDetailScreen = ({ route }: any) => {
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.applyBtn} onPress={handleApply}>
-          <Text style={styles.applyBtnText}>Apply Now</Text>
+        <TouchableOpacity style={styles.applyBtn} onPress={handleApply} accessibilityRole="button">
+          <Text style={styles.applyBtnText}>{t('subsidies.applyNow')}</Text>
           <ExternalLink size={20} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -151,8 +153,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary + '10',
     padding: 16,
     borderRadius: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.primary,
+    borderStartWidth: 4,
+    borderStartColor: Colors.primary,
   },
   benefitText: {
     fontSize: 18,

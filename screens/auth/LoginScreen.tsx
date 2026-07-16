@@ -24,7 +24,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export const LoginScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
-  const { signIn, fetchStatus } = useSignIn();
+  const { signIn, fetchStatus } = useSignIn() as any;
   const { startOAuthFlow } = useOAuth({ strategy: 'oauth_google' });
 
   const [email, setEmail] = useState('');
@@ -45,8 +45,8 @@ export const LoginScreen = ({ navigation }: any) => {
     } catch (err: any) {
       console.error('Google Sign-In Error:', err);
       Alert.alert(
-        'Sign-In Failed',
-        err.message || 'An error occurred during Google Sign-In. Please try again.'
+        t('common.error'),
+        err.message || t('auth.googleSignInError', { defaultValue: 'An error occurred during Google Sign-In. Please try again.' })
       );
     } finally {
       setGoogleLoading(false);
@@ -56,7 +56,7 @@ export const LoginScreen = ({ navigation }: any) => {
   const handleEmailSignIn = async () => {
     if (!signIn) return;
     if (!email || !password) {
-      Alert.alert('Validation Error', 'Please enter both email and password.');
+      Alert.alert(t('common.error'), t('validation.enter_credentials', { defaultValue: 'Please enter both email and password.' }));
       return;
     }
 
@@ -73,21 +73,21 @@ export const LoginScreen = ({ navigation }: any) => {
 
       if (signIn.status === 'complete') {
         await signIn.finalize({
-          navigate: ({ session }) => {
+          navigate: ({ session }: any) => {
             // The signed-in session is registered, AuthContext will sync with Supabase automatically.
           },
         });
       } else {
         console.error('Sign-in status incomplete:', signIn.status);
-        Alert.alert('Incomplete Sign-In', 'Your sign-in status is incomplete. Please contact support.');
+        Alert.alert(t('common.error'), t('auth.loginIncomplete', { defaultValue: 'Your sign-in status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
       console.error('Email Sign-In Error:', err);
-      let errMsg = 'Invalid email or password.';
+      let errMsg = t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;
       }
-      Alert.alert('Sign-In Failed', errMsg);
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setEmailLoading(false);
     }
@@ -109,7 +109,7 @@ export const LoginScreen = ({ navigation }: any) => {
               />
             </View>
             <Text style={styles.appName}>KisanSeva</Text>
-            <Text style={styles.subtext}>Your gateway to direct agri-trade & tools</Text>
+            <Text style={styles.subtext}>{t('auth.tagline', { defaultValue: 'Kisan ki Seva, Hamare Haath' })}</Text>
           </View>
 
           {/* Social Sign-In (Primary Option) */}
@@ -119,13 +119,14 @@ export const LoginScreen = ({ navigation }: any) => {
               onPress={handleGoogleSignIn}
               disabled={googleLoading || emailLoading}
               activeOpacity={0.8}
+              accessibilityRole="button"
             >
               {googleLoading ? (
                 <ActivityIndicator color={Colors.primary} />
               ) : (
                 <View style={styles.googleContent}>
                   <Text style={styles.googleEmoji}>🌟</Text>
-                  <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  <Text style={styles.googleButtonText}>{t('auth.continueGoogle', { defaultValue: 'Continue with Google' })}</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -134,15 +135,15 @@ export const LoginScreen = ({ navigation }: any) => {
           {/* Divider */}
           <View style={styles.dividerContainer}>
             <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or continue with email</Text>
+            <Text style={styles.dividerText}>{t('auth.continueEmail', { defaultValue: 'or continue with email' })}</Text>
             <View style={styles.dividerLine} />
           </View>
 
           {/* Email / Password Form (Secondary Option) */}
           <View style={styles.form}>
             <InputField
-              label="Email Address"
-              placeholder="Enter your email"
+              label={t('auth.emailLabel')}
+              placeholder={t('auth.emailPlaceholder')}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -151,8 +152,8 @@ export const LoginScreen = ({ navigation }: any) => {
             />
 
             <InputField
-              label="Password"
-              placeholder="Enter your password"
+              label={t('auth.passwordLabel', { defaultValue: 'Password' })}
+              placeholder={t('auth.passwordPlaceholder', { defaultValue: 'Enter your password' })}
               secureTextEntry={true}
               autoCapitalize="none"
               value={password}
@@ -164,12 +165,13 @@ export const LoginScreen = ({ navigation }: any) => {
               onPress={() => navigation.navigate('ForgotPassword')}
               style={styles.forgotLink}
               disabled={emailLoading || googleLoading}
+              accessibilityRole="button"
             >
-              <Text style={styles.forgotText}>Forgot Password?</Text>
+              <Text style={styles.forgotText}>{t('auth.forgotPassword', { defaultValue: 'Forgot Password?' })}</Text>
             </TouchableOpacity>
 
             <PrimaryButton 
-              title="Sign In"
+              title={t('auth.signIn', { defaultValue: 'Sign In' })}
               onPress={handleEmailSignIn}
               loading={emailLoading}
               disabled={googleLoading}
@@ -177,9 +179,9 @@ export const LoginScreen = ({ navigation }: any) => {
             />
 
             <View style={styles.registerContainer}>
-              <Text style={styles.registerLabel}>Don't have an account? </Text>
+              <Text style={styles.registerLabel}>{t('auth.dontHaveAccount', { defaultValue: "Don't have an account? " })}</Text>
               <TouchableOpacity onPress={() => navigation.navigate('SignUp')} disabled={emailLoading || googleLoading}>
-                <Text style={styles.registerLink}>Sign Up</Text>
+                <Text style={styles.registerLink}>{t('auth.signUp', { defaultValue: 'Sign Up' })}</Text>
               </TouchableOpacity>
             </View>
           </View>

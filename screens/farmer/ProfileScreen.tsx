@@ -22,10 +22,10 @@ export const ProfileScreen = ({ navigation }: any) => {
   ];
 
   const handleLogout = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out of KisanSeva?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('profile.logoutConfirmTitle'), t('profile.logoutConfirmMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
       { 
-        text: 'Logout', 
+        text: t('common.logout'), 
         style: 'destructive',
         onPress: async () => {
           await logout();
@@ -42,8 +42,8 @@ export const ProfileScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topHeader}>
-        <Text style={styles.headerTitle}>{t('Profile')}</Text>
-        <TouchableOpacity style={styles.settingsBtn}>
+        <Text style={styles.headerTitle}>{t('nav.profile')}</Text>
+        <TouchableOpacity style={styles.settingsBtn} accessibilityLabel={t('accessibility.settings_btn')}>
           <Settings size={22} color={Colors.text.primary} />
         </TouchableOpacity>
       </View>
@@ -60,10 +60,12 @@ export const ProfileScreen = ({ navigation }: any) => {
              </View>
           </View>
           <View style={styles.profileMeta}>
-            <Text style={styles.userName}>{user?.fullName || 'Valued User'}</Text>
+            <Text style={styles.userName}>{user?.fullName || t('profile.valuedUser', { defaultValue: 'Valued User' })}</Text>
             <Text style={styles.userPhone}>{user?.email || (user?.phoneNumber ? '+91 ' + user?.phoneNumber : '')}</Text>
             <View style={styles.roleTag}>
-              <Text style={styles.roleTagText}>{user?.role?.toUpperCase()}</Text>
+              <Text style={styles.roleTagText}>
+                {user?.role ? t(`profile.roles.${user.role.toLowerCase()}`, { defaultValue: user.role }) : ''}
+              </Text>
             </View>
           </View>
         </View>
@@ -74,8 +76,8 @@ export const ProfileScreen = ({ navigation }: any) => {
             <ShieldCheck size={24} color={Colors.primary} />
           </View>
           <View style={styles.bannerTxt}>
-            <Text style={styles.bannerTit}>Identity Verified</Text>
-            <Text style={styles.bannerSub}>Your account is secured with biometric & OTP encryption.</Text>
+            <Text style={styles.bannerTit}>{t('profile.identityVerified')}</Text>
+            <Text style={styles.bannerSub}>{t('profile.securedText')}</Text>
           </View>
         </View>
 
@@ -83,12 +85,16 @@ export const ProfileScreen = ({ navigation }: any) => {
         <View style={styles.sectionGroup}>
           <Text style={styles.groupHeader}>{t('profile.settings')}</Text>
           
-          <TouchableOpacity style={styles.menuRow} onPress={() => setLangModalVisible(true)}>
+          <TouchableOpacity 
+            style={styles.menuRow} 
+            onPress={() => setLangModalVisible(true)}
+            accessibilityLabel={t('accessibility.select_lang_btn')}
+          >
             <View style={[styles.menuIcon, { backgroundColor: Colors.primary + '10' }]}>
               <Globe size={20} color={Colors.primary} />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={styles.menuLabel}>{t('Language')}</Text>
+               <Text style={styles.menuLabel}>{t('profile.language')}</Text>
                <Text style={styles.menuSub}>{LANGUAGES.find(l => l.code === i18n.language)?.label || 'English'}</Text>
             </View>
             <ChevronRight size={18} color={Colors.border} />
@@ -99,8 +105,8 @@ export const ProfileScreen = ({ navigation }: any) => {
               <User size={20} color={Colors.primary} />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={styles.menuLabel}>Personal Information</Text>
-               <Text style={styles.menuSub}>Name, Mobile, Identification</Text>
+               <Text style={styles.menuLabel}>{t('profile.personalInfo')}</Text>
+               <Text style={styles.menuSub}>{t('profile.personalDesc')}</Text>
             </View>
             <ChevronRight size={18} color={Colors.border} />
           </TouchableOpacity>
@@ -111,8 +117,8 @@ export const ProfileScreen = ({ navigation }: any) => {
                 <Sprout size={20} color={Colors.accent} />
               </View>
               <View style={styles.menuTxt}>
-                 <Text style={styles.menuLabel}>Crop Specialization</Text>
-                 <Text style={styles.menuSub}>Update your expertise</Text>
+                 <Text style={styles.menuLabel}>{t('profile.cropSpecs')}</Text>
+                 <Text style={styles.menuSub}>{t('profile.cropDesc')}</Text>
               </View>
               <ChevronRight size={18} color={Colors.border} />
             </TouchableOpacity>
@@ -120,15 +126,15 @@ export const ProfileScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.groupHeader}>Legal & Policies</Text>
+          <Text style={styles.groupHeader}>{t('profile.legal')}</Text>
           
           <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('PrivacyPolicy')}>
             <View style={[styles.menuIcon, { backgroundColor: Colors.primary + '10' }]}>
               <ShieldCheck size={20} color={Colors.primary} />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={styles.menuLabel}>Privacy Policy</Text>
-               <Text style={styles.menuSub}>Your data controls & rights</Text>
+               <Text style={styles.menuLabel}>{t('profile.privacyPolicy')}</Text>
+               <Text style={styles.menuSub}>{t('profile.privacyDesc')}</Text>
             </View>
             <ChevronRight size={18} color={Colors.border} />
           </TouchableOpacity>
@@ -138,23 +144,23 @@ export const ProfileScreen = ({ navigation }: any) => {
               <Scale size={20} color={Colors.primary} />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={styles.menuLabel}>Terms of Service</Text>
-               <Text style={styles.menuSub}>Rules & advisor disclaimers</Text>
+               <Text style={styles.menuLabel}>{t('profile.termsOfService')}</Text>
+               <Text style={styles.menuSub}>{t('profile.termsDesc')}</Text>
             </View>
             <ChevronRight size={18} color={Colors.border} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.sectionGroup}>
-          <Text style={styles.groupHeader}>Support & App</Text>
+          <Text style={styles.groupHeader}>{t('profile.supportGroup')}</Text>
           
           <TouchableOpacity style={styles.menuRow}>
             <View style={[styles.menuIcon, { backgroundColor: '#F1F3F5' }]}>
               <HelpCircle size={20} color={Colors.text.primary} />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={styles.menuLabel}>Help & Feedback</Text>
-               <Text style={styles.menuSub}>Contact support center</Text>
+               <Text style={styles.menuLabel}>{t('profile.helpFeedback')}</Text>
+               <Text style={styles.menuSub}>{t('profile.helpDesc')}</Text>
             </View>
             <ChevronRight size={18} color={Colors.border} />
           </TouchableOpacity>
@@ -164,15 +170,15 @@ export const ProfileScreen = ({ navigation }: any) => {
               <LogOut size={20} color="#D32F2F" />
             </View>
             <View style={styles.menuTxt}>
-               <Text style={[styles.menuLabel, { color: '#D32F2F' }]}>{t('Logout')}</Text>
-               <Text style={styles.menuSub}>Ending current session</Text>
+               <Text style={[styles.menuLabel, { color: '#D32F2F' }]}>{t('common.logout')}</Text>
+               <Text style={styles.menuSub}>{t('profile.logoutDesc')}</Text>
             </View>
           </TouchableOpacity>
         </View>
 
         <View style={styles.appFooter}>
-          <Text style={styles.appVersion}>KisanSeva Version 1.2.0</Text>
-          <Text style={styles.appQuote}>Bridging the gap between farmers and growth.</Text>
+          <Text style={styles.appVersion}>KisanSeva Version 1.0.0</Text>
+          <Text style={styles.appQuote}>{t('auth.tagline')}</Text>
         </View>
       </ScrollView>
 
@@ -180,7 +186,7 @@ export const ProfileScreen = ({ navigation }: any) => {
       {langModalVisible && (
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Select Language</Text>
+            <Text style={styles.modalTitle}>{t('profile.selectLanguage')}</Text>
             {LANGUAGES.map((lang) => (
               <TouchableOpacity 
                 key={lang.code} 
@@ -250,7 +256,7 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 36, fontWeight: '900', color: '#fff' },
   verifiedFloating: { position: 'absolute', bottom: -5, right: -5, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 2 },
-  profileMeta: { marginLeft: 24, flex: 1, gap: 4 },
+  profileMeta: { marginStart: 24, flex: 1, gap: 4 },
   userName: { fontSize: 24, fontWeight: '900', color: Colors.text.primary },
   userPhone: { fontSize: 14, color: Colors.text.secondary, fontWeight: '600' },
   roleTag: {
@@ -279,7 +285,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary + '10',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 20,
+    marginEnd: 20,
   },
   bannerTxt: { flex: 1, gap: 4 },
   bannerTit: { fontSize: 18, fontWeight: '900', color: Colors.primary },
@@ -290,7 +296,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: Colors.text.secondary,
     marginBottom: 16,
-    marginLeft: 4,
+    marginStart: 4,
     textTransform: 'uppercase',
     letterSpacing: 1.5,
   },
@@ -309,7 +315,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginEnd: 16,
   },
   menuTxt: { flex: 1, gap: 2 },
   menuLabel: { fontSize: 17, fontWeight: '800', color: Colors.text.primary },

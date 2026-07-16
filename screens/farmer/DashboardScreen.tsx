@@ -9,12 +9,12 @@ import { WeatherIcon } from '../../components/WeatherCard';
 import { useTranslation } from 'react-i18next';
 
 const DASHBOARD_MENU = [
-  { id: '1', titleKey: 'Marketplace', icon: 'cart-outline', screen: 'Market' },
-  { id: '2', titleKey: 'Gov Subsidies', icon: 'business-outline', screen: 'Subsidies' },
-  { id: '3', titleKey: 'Weather', icon: 'partly-sunny-outline', screen: 'Weather' },
-  { id: '4', titleKey: 'Agri News', icon: 'newspaper-outline', screen: 'News' },
-  { id: '5', titleKey: 'Disease Detection', icon: 'scan-outline', screen: 'DiseaseDetection' },
-  { id: '6', titleKey: 'My Products', icon: 'cube-outline', screen: 'MyProducts' },
+  { id: '1', titleKey: 'dashboard.marketplace', icon: 'cart-outline', screen: 'Market' },
+  { id: '2', titleKey: 'dashboard.subsidies', icon: 'business-outline', screen: 'Subsidies' },
+  { id: '3', titleKey: 'dashboard.weather', icon: 'partly-sunny-outline', screen: 'Weather' },
+  { id: '4', titleKey: 'dashboard.agriNews', icon: 'newspaper-outline', screen: 'News' },
+  { id: '5', titleKey: 'dashboard.diseaseDetection', icon: 'scan-outline', screen: 'DiseaseDetection' },
+  { id: '6', titleKey: 'dashboard.myProducts', icon: 'cube-outline', screen: 'MyProducts' },
 ];
 
 export const DashboardScreen = ({ navigation }: any) => {

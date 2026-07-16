@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { MapPin, Edit2, Trash2, Power } from 'lucide-react-native';
 import { Colors } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 interface ProductCardProps {
   product: any;
@@ -14,6 +15,28 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress, onEdit, onDelete, onToggle, showActions, horizontal }) => {
+  const { t, i18n } = useTranslation();
+
+  const formattedPrice = React.useMemo(() => {
+    try {
+      const localeMap: { [key: string]: string } = {
+        en: 'en-IN',
+        hi: 'hi-IN',
+        te: 'te-IN',
+        ta: 'ta-IN',
+      };
+      const activeLocale = localeMap[i18n.language] || 'en-IN';
+      return new Intl.NumberFormat(activeLocale, {
+        style: 'currency',
+        currency: 'INR'
+      }).format(product.price);
+    } catch (e) {
+      return `₹${product.price}`;
+    }
+  }, [product.price, i18n.language]);
+
+  const translatedUnit = t(`farmer.units.${product.unit}`, { defaultValue: product.unit });
+
   return (
     <TouchableOpacity 
       style={[
@@ -23,17 +46,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress, onEd
       ]} 
       onPress={onPress} 
       disabled={!onPress}
+      accessibilityLabel={`${product.name}, ${formattedPrice}`}
+      accessibilityRole={onPress ? "button" : undefined}
     >
       <Image source={{ uri: product.imageUrl }} style={styles.image} />
       {showActions && (
         <View style={[styles.statusBadge, { backgroundColor: product.isActive ? Colors.primary : Colors.text.secondary }]}>
-          <Text style={styles.statusText}>{product.isActive ? 'Active' : 'Inactive'}</Text>
+          <Text style={styles.statusText}>{product.isActive ? t('farmer.active') : t('farmer.inactive')}</Text>
         </View>
       )}
       <View style={styles.content}>
         <Text style={styles.name} numberOfLines={1}>{product.name}</Text>
-        <Text style={styles.price}>₹{product.price} <Text style={styles.unit}>/ {product.unit}</Text></Text>
-        <Text style={styles.quantity}>Stock: {product.quantity} {product.unit}</Text>
+        <Text style={styles.price}>{formattedPrice} <Text style={styles.unit}>/ {translatedUnit}</Text></Text>
+        <Text style={styles.quantity}>{t('farmer.stockLabel')} {product.quantity} {translatedUnit}</Text>
         
         <View style={styles.locationRow}>
           <MapPin size={14} color={Colors.text.secondary} />
@@ -42,13 +67,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress, onEd
 
         {showActions && (
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.actionBtn} onPress={onEdit}>
+            <TouchableOpacity style={styles.actionBtn} onPress={onEdit} accessibilityLabel={t('farmer.editProduct')}>
               <Edit2 size={18} color={Colors.primary} />
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn, { borderColor: product.isActive ? Colors.accent : Colors.primary }]} onPress={onToggle}>
+            <TouchableOpacity style={[styles.actionBtn, { borderColor: product.isActive ? Colors.accent : Colors.primary }]} onPress={onToggle} accessibilityLabel={t('farmer.toggleStatusTitle')}>
               <Power size={18} color={product.isActive ? Colors.accent : Colors.primary} />
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn, { borderColor: '#d32f2f' }]} onPress={onDelete}>
+            <TouchableOpacity style={[styles.actionBtn, { borderColor: '#d32f2f' }]} onPress={onDelete} accessibilityLabel={t('farmer.deleteTitle')}>
               <Trash2 size={18} color="#d32f2f" />
             </TouchableOpacity>
           </View>
@@ -85,7 +110,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     position: 'absolute',
     top: 8,
-    right: 8,
+    end: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,

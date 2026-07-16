@@ -6,11 +6,13 @@ import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { WeatherIcon, WeatherDayCard } from '../../components/WeatherCard';
 import { Wind, Droplets, ThermometerSun, MapPin, ArrowLeft } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 
 export const WeatherScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  const [locationName, setLocationName] = useState('Locating...');
+  const [locationName, setLocationName] = useState(t('common.loading'));
   const [weatherData, setWeatherData] = useState<any>(null);
 
   useEffect(() => {
@@ -18,7 +20,7 @@ export const WeatherScreen = ({ navigation }: any) => {
       try {
         let { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          setErrorMsg('Permission to access location was denied');
+          setErrorMsg('weather.permissionDenied');
           setLoading(false);
           return;
         }
@@ -35,7 +37,7 @@ export const WeatherScreen = ({ navigation }: any) => {
         const data = await api.getWeather(lat, lon);
         setWeatherData(data);
       } catch (err: any) {
-        setErrorMsg('Failed to fetch weather');
+        setErrorMsg('common.error');
       } finally {
         setLoading(false);
       }
@@ -44,10 +46,10 @@ export const WeatherScreen = ({ navigation }: any) => {
 
   const renderHeader = () => (
     <View style={styles.topNav}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
         <ArrowLeft size={24} color={Colors.text.primary} />
       </TouchableOpacity>
-      <Text style={styles.navTitle}>Weather Forecast</Text>
+      <Text style={styles.navTitle}>{t('weather.weatherForecast')}</Text>
       <View style={{ width: 40 }} />
     </View>
   );
@@ -58,7 +60,7 @@ export const WeatherScreen = ({ navigation }: any) => {
         {renderHeader()}
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Fetching weather data...</Text>
+          <Text style={styles.loadingText}>{t('weather.fetchingWeatherData')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -69,7 +71,7 @@ export const WeatherScreen = ({ navigation }: any) => {
       <SafeAreaView style={styles.container}>
         {renderHeader()}
         <View style={styles.center}>
-          <Text style={styles.errorText}>{errorMsg || 'Data unavailable'}</Text>
+          <Text style={styles.errorText}>{t(errorMsg || 'common.error')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -97,27 +99,27 @@ export const WeatherScreen = ({ navigation }: any) => {
 
         <View style={styles.heroStats}>
           <View style={styles.statItem}>
-            <ThermometerSun color="#fff" size={24} />
-            <Text style={styles.statLabel}>Feels Like</Text>
+            <View style={{ marginBottom: 4 }}><ThermometerSun color="#fff" size={24} /></View>
+            <Text style={styles.statLabel}>{t('weather.feelsLike')}</Text>
             <Text style={styles.statValue}>{current.feelsLike}°</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Droplets color="#fff" size={24} />
-            <Text style={styles.statLabel}>Humidity</Text>
+            <View style={{ marginBottom: 4 }}><Droplets color="#fff" size={24} /></View>
+            <Text style={styles.statLabel}>{t('weather.humidity')}</Text>
             <Text style={styles.statValue}>{current.humidity}%</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Wind color="#fff" size={24} />
-            <Text style={styles.statLabel}>Wind</Text>
-            <Text style={styles.statValue}>{current.windSpeed} km/h</Text>
+            <View style={{ marginBottom: 4 }}><Wind color="#fff" size={24} /></View>
+            <Text style={styles.statLabel}>{t('weather.wind')}</Text>
+            <Text style={styles.statValue}>{current.windSpeed} {t('weather.speedUnit', { defaultValue: 'km/h' })}</Text>
           </View>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>7-Day Forecast</Text>
+        <Text style={styles.sectionTitle}>{t('weather.sevenDayForecast')}</Text>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}

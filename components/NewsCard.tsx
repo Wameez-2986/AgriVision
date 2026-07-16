@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Linking } from 'react-native';
 import { Calendar, ArrowRight } from 'lucide-react-native';
 import { Colors } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
+import { formatPublishedDate } from '../services/newsService';
 
 interface NewsCardProps {
   news: {
@@ -18,7 +20,12 @@ interface NewsCardProps {
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?w=600';
 
 export const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
+  const { t, i18n } = useTranslation();
   const [imageUri, setImageUri] = useState(news.imageUrl);
+
+  const formattedDate = React.useMemo(() => {
+    return formatPublishedDate(news.date, i18n.language);
+  }, [news.date, i18n.language]);
 
   const openLink = async () => {
     try {
@@ -34,7 +41,13 @@ export const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
   };
 
   return (
-    <TouchableOpacity style={styles.card} onPress={openLink} activeOpacity={0.9}>
+    <TouchableOpacity 
+      style={styles.card} 
+      onPress={openLink} 
+      activeOpacity={0.9}
+      accessibilityLabel={`${news.headline}, ${news.source}, ${formattedDate}`}
+      accessibilityRole="button"
+    >
       <View style={styles.imageContainer}>
         <Image 
           source={{ uri: imageUri || FALLBACK_IMAGE }} 
@@ -56,11 +69,16 @@ export const NewsCard: React.FC<NewsCardProps> = ({ news }) => {
         <View style={styles.footer}>
           <View style={styles.dateRow}>
             <Calendar size={13} color={Colors.text.secondary} />
-            <Text style={styles.dateText}>{news.date}</Text>
+            <Text style={styles.dateText}>{formattedDate}</Text>
           </View>
           
-          <TouchableOpacity style={styles.readMoreBtn} onPress={openLink} activeOpacity={0.7}>
-            <Text style={styles.readMoreText}>Read More</Text>
+          <TouchableOpacity 
+            style={styles.readMoreBtn} 
+            onPress={openLink} 
+            activeOpacity={0.7}
+            accessibilityLabel={`${t('common.readMore')} - ${news.headline}`}
+          >
+            <Text style={styles.readMoreText}>{t('common.readMore')}</Text>
             <ArrowRight size={14} color={Colors.primary} />
           </TouchableOpacity>
         </View>
@@ -97,7 +115,7 @@ const styles = StyleSheet.create({
   sourceTag: {
     position: 'absolute',
     top: 12,
-    left: 12,
+    start: 12,
     backgroundColor: 'rgba(46, 125, 50, 0.9)', // Primary brand green with opacity
     paddingHorizontal: 10,
     paddingVertical: 5,

@@ -25,6 +25,7 @@ import {
   AlertCircle
 } from 'lucide-react-native';
 import { Colors, Theme } from '../../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -37,99 +38,100 @@ interface Section {
 }
 
 export const PrivacyPolicyScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedSection, setExpandedSection] = useState<string | null>('1');
 
   const keyPermissions = [
     {
-      name: 'GPS Location',
-      description: 'Used for localized real-time weather alerts and advisory forecasts.',
+      name: t('legal.gpsLocation', { defaultValue: 'GPS Location' }),
+      description: t('legal.gpsDesc', { defaultValue: 'Used for localized real-time weather alerts and advisory forecasts.' }),
       icon: <MapPin size={22} color={Colors.primary} />,
-      status: 'Advisory use'
+      status: t('legal.advisoryUse', { defaultValue: 'Advisory use' })
     },
     {
-      name: 'Camera & Photos',
-      description: 'Used for taking crop images for marketplace and plant health diagnosis.',
+      name: t('legal.cameraPhotos', { defaultValue: 'Camera & Photos' }),
+      description: t('legal.cameraDesc', { defaultValue: 'Used for taking crop images for marketplace and plant health diagnosis.' }),
       icon: <Camera size={22} color={Colors.accent} />,
-      status: 'Listing & Scanning'
+      status: t('legal.listingScanning', { defaultValue: 'Listing & Scanning' })
     },
     {
-      name: 'Secure Storage',
-      description: 'Encrypts and stores session credentials safely on your device.',
+      name: t('legal.secureStorage', { defaultValue: 'Secure Storage' }),
+      description: t('legal.secureStorageDesc', { defaultValue: 'Encrypts and stores session credentials safely on your device.' }),
       icon: <Database size={22} color="#1E88E5" />,
-      status: 'Session safety'
+      status: t('legal.sessionSafety', { defaultValue: 'Session safety' })
     }
   ];
 
   const sections: Section[] = [
     {
       id: '1',
-      title: '1. Information We Collect',
+      title: t('legal.sec1Title', { defaultValue: '1. Information We Collect' }),
       icon: <UserCheck size={20} color={Colors.primary} />,
-      summary: 'Personal and agricultural data collected based on user roles.',
+      summary: t('legal.sec1Summary', { defaultValue: 'Personal and agricultural data collected based on user roles.' }),
       content: [
-        '• Phone Number: Required for registration and OTP-based secure authentication.',
-        '• KYC Profile (Farmers): Full Name, Date of Birth (for 18+ verification), Gender.',
-        '• Farming Location (Farmers): House or Village name, Gram Panchayat, District, State, and PIN code. Collected to verify local trade logistics.',
-        '• Crop Information: Data on primary, secondary, and other crops grown.',
-        '• Marketplace Listings: Product description, category, quantity, unit, price, and crop listing location.'
+        t('legal.sec1Bullet1', { defaultValue: '• Phone Number: Required for registration and OTP-based secure authentication.' }),
+        t('legal.sec1Bullet2', { defaultValue: '• KYC Profile (Farmers): Full Name, Date of Birth (for 18+ verification), Gender.' }),
+        t('legal.sec1Bullet3', { defaultValue: '• Farming Location (Farmers): House or Village name, Gram Panchayat, District, State, and PIN code. Collected to verify local trade logistics.' }),
+        t('legal.sec1Bullet4', { defaultValue: '• Crop Information: Data on primary, secondary, and other crops grown.' }),
+        t('legal.sec1Bullet5', { defaultValue: '• Marketplace Listings: Product description, category, quantity, unit, price, and crop listing location.' })
       ]
     },
     {
       id: '2',
-      title: '2. Device Permissions',
+      title: t('legal.sec2Title', { defaultValue: '2. Device Permissions' }),
       icon: <Camera size={20} color={Colors.primary} />,
-      summary: 'Sensors and storage accessed to power advanced app features.',
+      summary: t('legal.sec2Summary', { defaultValue: 'Sensors and storage accessed to power advanced app features.' }),
       content: [
-        '• Location (GPS): Required to query the OpenWeather API and generate hyper-local weather advisory reports.',
-        '• Camera & Gallery: Required to capture and upload crop photos for listings and leaf scans for AI disease diagnosis.',
-        '• Secure Storage (Secure Store): Encrypts authentication tokens locally on your device storage to maintain active sessions securely.'
+        t('legal.sec2Bullet1', { defaultValue: '• Location (GPS): Required to query the OpenWeather API and generate hyper-local weather advisory reports.' }),
+        t('legal.sec2Bullet2', { defaultValue: '• Camera & Gallery: Required to capture and upload crop photos for listings and leaf scans for AI disease diagnosis.' }),
+        t('legal.sec2Bullet3', { defaultValue: '• Secure Storage (Secure Store): Encrypts authentication tokens locally on your device storage to maintain active sessions securely.' })
       ]
     },
     {
       id: '3',
-      title: '3. Data Usage & Purpose',
+      title: t('legal.sec3Title', { defaultValue: '3. Data Usage & Purpose' }),
       icon: <FileText size={20} color={Colors.primary} />,
-      summary: 'How Kisan Seva processes and applies your details.',
+      summary: t('legal.sec3Summary', { defaultValue: 'How Kisan Seva processes and applies your details.' }),
       content: [
-        '• Establishing verification credentials in the farming marketplace to protect buyers and sellers from fraud.',
-        '• Sharing phone numbers of listing farmers with buyers to facilitate trade discussions and negotiations.',
-        '• Processing disease pictures to fetch biological, chemical, and cultural treatments via AI analysis.',
-        '• Distributing governmental subsidies and agricultural news updates relevant to your location.'
+        t('legal.sec3Bullet1', { defaultValue: '• Establishing verification credentials in the farming marketplace to protect buyers and sellers from fraud.' }),
+        t('legal.sec3Bullet2', { defaultValue: '• Sharing phone numbers of listing farmers with buyers to facilitate trade discussions and negotiations.' }),
+        t('legal.sec3Bullet3', { defaultValue: '• Processing disease pictures to fetch biological, chemical, and cultural treatments via AI analysis.' }),
+        t('legal.sec3Bullet4', { defaultValue: '• Distributing governmental subsidies and agricultural news updates relevant to your location.' })
       ]
     },
     {
       id: '4',
-      title: '4. Third-Party Integrations',
+      title: t('legal.sec4Title', { defaultValue: '4. Third-Party Integrations' }),
       icon: <Database size={20} color={Colors.primary} />,
-      summary: 'Verified external services used to process information.',
+      summary: t('legal.sec4Summary', { defaultValue: 'Verified external services used to process information.' }),
       content: [
-        '• OpenWeather API: Uses location coordinates to deliver real-time weather forecasting. No personal identities are shared.',
-        '• Plant.id API: Receives plant images to carry out AI disease diagnostics and returns treatment guides.',
-        '• PostgreSQL Backend: Secure cloud servers hosted locally in compliance with Indian data sovereignty regulations.'
+        t('legal.sec4Bullet1', { defaultValue: '• OpenWeather API: Uses location coordinates to deliver real-time weather forecasting. No personal identities are shared.' }),
+        t('legal.sec4Bullet2', { defaultValue: '• Plant.id API: Receives plant images to carry out AI disease diagnostics and returns treatment guides.' }),
+        t('legal.sec4Bullet3', { defaultValue: '• PostgreSQL Backend: Secure cloud servers hosted locally in compliance with Indian data sovereignty regulations.' })
       ]
     },
     {
       id: '5',
-      title: '5. Your Rights under DPDPA 2023',
+      title: t('legal.sec5Title', { defaultValue: '5. Your Rights under DPDPA 2023' }),
       icon: <ShieldCheck size={20} color={Colors.primary} />,
-      summary: 'Your control over personal information as a data owner.',
+      summary: t('legal.sec5Summary', { defaultValue: 'Your control over personal information as a data owner.' }),
       content: [
-        '• Right to Access: View a full summary of personal data held about you in the app.',
-        '• Right to Correction: Update your KYC and address details anytime via the Profile tab.',
-        '• Right to Erasure: Request permanent deletion of product listings or your entire user account.',
-        '• Consent Withdrawal: Revoke GPS or Camera permissions in device settings, though it will disable weather and AI scanning features.'
+        t('legal.sec5Bullet1', { defaultValue: '• Right to Access: View a full summary of personal data held about you in the app.' }),
+        t('legal.sec5Bullet2', { defaultValue: '• Right to Correction: Update your KYC and address details anytime via the Profile tab.' }),
+        t('legal.sec5Bullet3', { defaultValue: '• Right to Erasure: Request permanent deletion of product listings or your entire user account.' }),
+        t('legal.sec5Bullet4', { defaultValue: '• Consent Withdrawal: Revoke GPS or Camera permissions in device settings, though it will disable weather and AI scanning features.' })
       ]
     },
     {
       id: '6',
-      title: '6. Grievance & Compliance',
+      title: t('legal.sec6Title', { defaultValue: '6. Grievance & Compliance' }),
       icon: <AlertCircle size={20} color={Colors.primary} />,
-      summary: 'Grievance officer contact and legal dispute information.',
+      summary: t('legal.sec6Summary', { defaultValue: 'Grievance officer contact and legal dispute information.' }),
       content: [
-        '• We act as a Data Fiduciary under the Digital Personal Data Protection Act (DPDPA), 2023.',
-        '• For privacy questions or issues, email our Grievance Officer at support@kisanseva.in.',
-        '• Grievance inquiries are acknowledged within 36 hours and resolved inside 30 days.'
+        t('legal.sec6Bullet1', { defaultValue: '• We act as a Data Fiduciary under the Digital Personal Data Protection Act (DPDPA), 2023.' }),
+        t('legal.sec6Bullet2', { defaultValue: '• For privacy questions or issues, email our Grievance Officer at support@kisanseva.in.' }),
+        t('legal.sec6Bullet3', { defaultValue: '• Grievance inquiries are acknowledged within 36 hours and resolved inside 30 days.' })
       ]
     }
   ];
@@ -156,8 +158,8 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
         <View style={styles.titleContainer}>
-          <ShieldCheck size={20} color={Colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.headerTitle}>Privacy Policy</Text>
+          <ShieldCheck size={20} color={Colors.primary} style={{ marginEnd: 6 }} />
+          <Text style={styles.headerTitle}>{t('legal.privacy_title')}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
@@ -166,14 +168,14 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
         {/* Top Hero Banner */}
         <View style={styles.heroCard}>
           <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>DPDPA Compliant</Text>
+            <Text style={styles.heroBadgeText}>{t('legal.dpdpaCompliant', { defaultValue: 'DPDPA Compliant' })}</Text>
           </View>
-          <Text style={styles.heroTitle}>Your Privacy Matters</Text>
+          <Text style={styles.heroTitle}>{t('legal.privacyMatters', { defaultValue: 'Your Privacy Matters' })}</Text>
           <Text style={styles.heroSubtitle}>
-            We build secure digital bridges for Indian farmers. Learn how we protect your KYC, location, and crop information.
+            {t('legal.privacySubtitle', { defaultValue: 'We build secure digital bridges for Indian farmers. Learn how we protect your KYC, location, and crop information.' })}
           </Text>
           <View style={styles.divider} />
-          <Text style={styles.lastUpdated}>Last Updated: May 30, 2026</Text>
+          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: May 30, 2026' })}</Text>
         </View>
 
         {/* Search Bar */}
@@ -181,7 +183,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
           <Search size={20} color={Colors.text.secondary} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search privacy topics..."
+            placeholder={t('legal.searchPrivacyTopics', { defaultValue: 'Search privacy topics...' })}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={Colors.text.secondary}
@@ -190,7 +192,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
 
         {/* Key Practices Summary */}
         <View style={styles.practicesSection}>
-          <Text style={styles.sectionHeading}>Core Data & Permissions</Text>
+          <Text style={styles.sectionHeading}>{t('legal.coreDataPermissions', { defaultValue: 'Core Data & Permissions' })}</Text>
           {keyPermissions.map((permission, idx) => (
             <View key={idx} style={styles.permissionCard}>
               <View style={styles.permissionIconWrapper}>
@@ -211,7 +213,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
 
         {/* Accordions */}
         <View style={styles.accordionContainer}>
-          <Text style={styles.sectionHeading}>Detailed Legal Sections</Text>
+          <Text style={styles.sectionHeading}>{t('legal.detailedSections', { defaultValue: 'Detailed Legal Sections' })}</Text>
           {filteredSections.length > 0 ? (
             filteredSections.map((sec) => {
               const isExpanded = expandedSection === sec.id;
@@ -256,7 +258,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
           ) : (
             <View style={styles.emptySearchCard}>
               <AlertCircle size={32} color={Colors.text.secondary} />
-              <Text style={styles.emptySearchText}>No sections matching your search query.</Text>
+              <Text style={styles.emptySearchText}>{t('legal.noSectionsFound', { defaultValue: 'No sections matching your search query.' })}</Text>
             </View>
           )}
         </View>
@@ -265,7 +267,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
         <View style={styles.consentNoticeCard}>
           <CheckCircle2 size={24} color={Colors.primary} />
           <Text style={styles.consentNoticeText}>
-            Your data is stored securely and in strictly encrypted local buffers. You can revoke consents at any time.
+            {t('legal.consentNoticeText', { defaultValue: 'Your data is stored securely and in strictly encrypted local buffers. You can revoke consents at any time.' })}
           </Text>
         </View>
       </ScrollView>
@@ -368,7 +370,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   searchIcon: {
-    marginRight: 10,
+    marginEnd: 10,
   },
   searchInput: {
     flex: 1,
@@ -382,7 +384,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginBottom: 16,
-    marginLeft: 4,
+    marginStart: 4,
   },
   practicesSection: {
     marginBottom: 28,
@@ -404,7 +406,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F9FA',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginEnd: 16,
   },
   permissionMeta: {
     flex: 1,
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 10,
+    marginEnd: 10,
   },
   iconWrapper: {
     width: 40,
@@ -471,7 +473,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary + '0A',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    marginEnd: 14,
   },
   iconWrapperActive: {
     backgroundColor: Colors.primary + '15',

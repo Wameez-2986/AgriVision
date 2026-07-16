@@ -36,11 +36,19 @@ const CACHE_KEY_PREFIX = '@agri_news_cache_';
 const API_URL = 'https://newsapi.org/v2/everything';
 
 // Format publishedAt date to a friendly string, e.g., "Jul 14, 2026 at 2:00 PM"
-export const formatPublishedDate = (isoString: string): string => {
+export const formatPublishedDate = (isoString: string, locale: string = 'en'): string => {
   try {
     const date = new Date(isoString);
     if (isNaN(date.getTime())) return '';
     
+    const localeMap: { [key: string]: string } = {
+      en: 'en-US',
+      hi: 'hi-IN',
+      te: 'te-IN',
+      ta: 'ta-IN',
+    };
+    const activeLocale = localeMap[locale] || 'en-US';
+
     const options: Intl.DateTimeFormatOptions = {
       month: 'short',
       day: 'numeric',
@@ -49,7 +57,7 @@ export const formatPublishedDate = (isoString: string): string => {
       minute: '2-digit',
       hour12: true
     };
-    return date.toLocaleDateString('en-US', options).replace(',', '');
+    return date.toLocaleDateString(activeLocale, options).replace(',', '');
   } catch (e) {
     return isoString;
   }
@@ -113,7 +121,7 @@ export const newsService = {
         id: art.url + '_' + art.publishedAt, // Unique ID using URL and published date
         headline: art.title,
         source: art.source?.name || 'AgriNews',
-        date: formatPublishedDate(art.publishedAt),
+        date: art.publishedAt,
         description: art.description || 'No description available.',
         imageUrl: art.urlToImage || 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?w=400',
         url: art.url,

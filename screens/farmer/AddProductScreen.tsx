@@ -8,11 +8,13 @@ import { Picker } from '@react-native-picker/picker';
 import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 const CATEGORIES = ['Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
 const UNITS = ['kg', 'quintal', 'dozen', 'piece'];
 
 export const AddProductScreen = ({ navigation, route }: any) => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isEdit = route.params?.product != null;
   const product = route.params?.product;
@@ -43,7 +45,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const handleTakeImage = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Camera permission is required to take photos');
+      Alert.alert(t('permissions.camera_needed'), t('permissions.camera_desc'));
       return;
     }
     let result = await ImagePicker.launchCameraAsync({
@@ -59,7 +61,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const handleGetLocation = async () => {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Location permission is required');
+      Alert.alert(t('permissions.location_needed'), t('permissions.location_desc'));
       return;
     }
     const loc = await Location.getCurrentPositionAsync({});
@@ -73,8 +75,12 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   };
 
   const handleSubmit = async () => {
+    if (!user) {
+      Alert.alert(t('common.error'), t('validation.sign_in_required', { defaultValue: 'Session expired. Please sign in again.' }));
+      return;
+    }
     if (!name || !price || !quantity || !locationStr) {
-      Alert.alert('Error', 'Please fill all required fields');
+      Alert.alert(t('common.error'), t('validation.fill_required'));
       return;
     }
     setIsSubmitting(true);
@@ -88,17 +94,17 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         category,
         location: locationStr,
         farmerPhone,
-        farmerId: user?.id,
+        farmerId: user.id,
         imageUrl: imageUri || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400'
       };
       
       await api.submitProduct(payload);
       
-      Alert.alert('Success', `Product ${isEdit ? 'updated' : 'added'} successfully!`, [
-        { text: 'OK', onPress: () => navigation.goBack() }
+      Alert.alert(t('common.success'), t(isEdit ? 'validation.product_updated' : 'validation.product_added'), [
+        { text: t('common.ok'), onPress: () => navigation.goBack() }
       ]);
     } catch (err) {
-      Alert.alert('Error', 'Failed to save product');
+      Alert.alert(t('common.error'), t('validation.save_error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -107,10 +113,10 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>{isEdit ? 'Edit Product' : 'Add New Product'}</Text>
+        <Text style={styles.navTitle}>{isEdit ? t('farmer.editProduct') : t('farmer.addProduct')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -121,67 +127,71 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         ) : (
           <View style={styles.imagePlaceholder}>
             <ImageIcon size={48} color={Colors.text.secondary} />
-            <Text style={styles.placeholderText}>No Image Selected</Text>
+            <Text style={styles.placeholderText}>{t('farmer.imagePlaceholder')}</Text>
           </View>
         )}
         <View style={styles.imageButtonsRow}>
-          <TouchableOpacity style={styles.imgBtn} onPress={handleTakeImage}>
+          <TouchableOpacity style={styles.imgBtn} onPress={handleTakeImage} accessibilityLabel={t('accessibility.camera_btn')} accessibilityRole="button">
             <Camera size={20} color={Colors.primary} />
-            <Text style={styles.imgBtnText}>Take Photo</Text>
+            <Text style={styles.imgBtnText}>{t('farmer.takePhoto')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.imgBtn} onPress={handlePickImage}>
+          <TouchableOpacity style={styles.imgBtn} onPress={handlePickImage} accessibilityLabel={t('accessibility.gallery_btn')} accessibilityRole="button">
             <ImageIcon size={20} color={Colors.primary} />
-            <Text style={styles.imgBtnText}>Gallery</Text>
+            <Text style={styles.imgBtnText}>{t('farmer.gallery')}</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.formContainer}>
-        <Text style={styles.label}>Product Name</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Fresh Tomatoes" />
+        <Text style={styles.label}>{t('farmer.productName')}</Text>
+        <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('farmer.productName')} />
 
         <View style={styles.row}>
           <View style={[styles.col, { flex: 1.5 }]}>
-            <Text style={styles.label}>Price (₹)</Text>
+            <Text style={styles.label}>{t('farmer.price')} (₹)</Text>
             <TextInput style={styles.input} value={price} onChangeText={setPrice} keyboardType="numeric" placeholder="0" />
           </View>
           <View style={[styles.col, { flex: 1.5 }]}>
-            <Text style={styles.label}>Quantity</Text>
+            <Text style={styles.label}>{t('farmer.quantity')}</Text>
             <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0" />
           </View>
           <View style={[styles.col, { flex: 1 }]}>
-            <Text style={styles.label}>Unit</Text>
+            <Text style={styles.label}>{t('farmer.unit')}</Text>
             <View style={styles.pickerContainer}>
               <Picker selectedValue={unit} onValueChange={setUnit} style={styles.picker}>
-                {UNITS.map(u => <Picker.Item key={u} label={u} value={u} />)}
+                {UNITS.map(u => (
+                  <Picker.Item key={u} label={t(`farmer.units.${u}`, { defaultValue: u })} value={u} />
+                ))}
               </Picker>
             </View>
           </View>
         </View>
 
-        <Text style={styles.label}>Category</Text>
+        <Text style={styles.label}>{t('farmer.category')}</Text>
         <View style={styles.pickerContainer}>
           <Picker selectedValue={category} onValueChange={setCategory} style={styles.picker}>
-            {CATEGORIES.map(c => <Picker.Item key={c} label={c} value={c} />)}
+            {CATEGORIES.map(c => (
+              <Picker.Item key={c} label={t(`buyer.categories.${c}`, { defaultValue: c })} value={c} />
+            ))}
           </Picker>
         </View>
 
-        <Text style={styles.label}>Location</Text>
+        <Text style={styles.label}>{t('farmer.location')}</Text>
         <View style={styles.locationInputContainer}>
-          <TextInput style={[styles.input, { flex: 1, marginBottom: 0 }]} value={locationStr} onChangeText={setLocationStr} placeholder="Farm location" />
-          <TouchableOpacity style={styles.gpsBtn} onPress={handleGetLocation}>
+          <TextInput style={[styles.input, { flex: 1, marginBottom: 0 }]} value={locationStr} onChangeText={setLocationStr} placeholder={t('farmer.location')} />
+          <TouchableOpacity style={styles.gpsBtn} onPress={handleGetLocation} accessibilityLabel={t('accessibility.use_current_location', { defaultValue: 'Use current GPS location button' })} accessibilityRole="button">
             <MapPin color="#fff" size={20} />
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.label}>Contact Phone</Text>
+        <Text style={styles.label}>{t('farmer.contactPhone')}</Text>
         <TextInput style={styles.input} value={farmerPhone} onChangeText={setFarmerPhone} keyboardType="phone-pad" />
 
-        <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={isSubmitting}>
+        <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={isSubmitting} accessibilityRole="button">
           {isSubmitting ? <ActivityIndicator color="#fff" /> : (
             <>
               <Check color="#fff" size={24} />
-              <Text style={styles.submitText}>{isEdit ? 'Update Product' : 'Add Product'}</Text>
+              <Text style={styles.submitText}>{isEdit ? t('farmer.updateProduct') : t('farmer.addProduct')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -266,7 +276,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.text.primary,
     marginBottom: 8,
-    marginLeft: 4,
+    marginStart: 4,
   },
   input: {
     backgroundColor: Colors.card,

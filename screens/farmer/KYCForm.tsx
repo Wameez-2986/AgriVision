@@ -23,8 +23,10 @@ import { TagInput } from '../../components/TagInput';
 import { CheckboxItem } from '../../components/CheckboxItem';
 import { api } from '../../services/api';
 import { ArrowLeft, ArrowRight, CheckCircle2, Check } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 
 export const KYCForm = ({ route, navigation }: any) => {
+  const { t } = useTranslation();
   const { refreshUser, user } = useAuth();
   const phone = route?.params?.phone || user?.phoneNumber || '';
   const [currentStep, setCurrentStep] = useState(1);
@@ -54,17 +56,17 @@ export const KYCForm = ({ route, navigation }: any) => {
     // Basic validation for each step before proceeding
     if (currentStep === 1) {
       if (!watch('fullName') || !watch('phoneNumber') || !watch('dateOfBirth') || errors.fullName || errors.phoneNumber || errors.dateOfBirth) {
-        Alert.alert('Incomplete', 'Please fill all personal information correctly.');
+        Alert.alert(t('validation.incomplete'), t('validation.personal_incomplete'));
         return;
       }
     } else if (currentStep === 2) {
       if (!watch('houseNo') || !watch('gramPanchayat') || !watch('district') || !watch('state') || watch('pinCode').length !== 6) {
-        Alert.alert('Incomplete', 'Please fill address details correctly.');
+        Alert.alert(t('validation.incomplete'), t('validation.address_incomplete'));
         return;
       }
     } else if (currentStep === 3) {
       if (!watch('primaryCrop')) {
-        Alert.alert('Incomplete', 'Primary crop is required.');
+        Alert.alert(t('validation.incomplete'), t('validation.crop_required'));
         return;
       }
     }
@@ -81,7 +83,7 @@ export const KYCForm = ({ route, navigation }: any) => {
 
   const onSubmit = async (data: KYCFormData) => {
     if (!user?.id) {
-      Alert.alert('Error', 'User ID is missing. Please sign in again.');
+      Alert.alert(t('common.error'), t('validation.user_missing', { defaultValue: 'User ID is missing. Please sign in again.' }));
       return;
     }
     setSubmitting(true);
@@ -89,12 +91,12 @@ export const KYCForm = ({ route, navigation }: any) => {
       const response = await api.submitKyc({ ...data, userId: user.id });
       if (response.success) {
         await refreshUser();
-        Alert.alert('Success', 'KYC Submitted Successfully!', [
-          { text: 'OK' }
+        Alert.alert(t('common.success'), t('kyc.successDesc'), [
+          { text: t('common.ok') }
         ]);
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to submit KYC. Please try again.');
+      Alert.alert(t('common.error'), t('kyc.save_error', { defaultValue: 'Failed to submit KYC. Please try again.' }));
     } finally {
       setSubmitting(false);
     }
@@ -104,35 +106,35 @@ export const KYCForm = ({ route, navigation }: any) => {
     return (
       <>
         <View style={[styles.stepContainer, { display: currentStep === 1 ? 'flex' : 'none' }]}>
-            <Text style={styles.stepTitle}>Personal Information</Text>
+            <Text style={styles.stepTitle}>{t('kyc.personalInfoTitle')}</Text>
             
             <View style={styles.field}>
-              <Text style={styles.label}>Full Name</Text>
+              <Text style={styles.label}>{t('buyer.fullName')}</Text>
               <Controller
                 control={control}
                 name="fullName"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <TextInput
                     style={[styles.input, errors.fullName && styles.errorInput]}
-                    placeholder="Enter your full name"
+                    placeholder={t('buyer.fullName')}
                     onBlur={onBlur}
                     onChangeText={onChange}
                     value={value}
                   />
                 )}
               />
-              {errors.fullName && <Text style={styles.errorText}>{errors.fullName.message}</Text>}
+              {errors.fullName && <Text style={styles.errorText}>{t(errors.fullName.message!)}</Text>}
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Phone Number</Text>
+              <Text style={styles.label}>{t('auth.enterPhone')}</Text>
               <Controller
                 control={control}
                 name="phoneNumber"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <TextInput
                     style={[styles.input, errors.phoneNumber && styles.errorInput]}
-                    placeholder="Enter your phone number"
+                    placeholder={t('auth.enterPhone')}
                     keyboardType="phone-pad"
                     maxLength={10}
                     onBlur={onBlur}
@@ -141,11 +143,11 @@ export const KYCForm = ({ route, navigation }: any) => {
                   />
                 )}
               />
-              {errors.phoneNumber && <Text style={styles.errorText}>{errors.phoneNumber.message}</Text>}
+              {errors.phoneNumber && <Text style={styles.errorText}>{t(errors.phoneNumber.message!)}</Text>}
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Date of Birth</Text>
+              <Text style={styles.label}>{t('kyc.dob')}</Text>
               <Controller
                 control={control}
                 name="dateOfBirth"
@@ -156,7 +158,7 @@ export const KYCForm = ({ route, navigation }: any) => {
                       onPress={() => setShowDatePicker(true)}
                     >
                       <Text style={{ color: value ? Colors.text.primary : Colors.text.secondary }}>
-                        {value ? new Date(value).toLocaleDateString() : 'Select DOB'}
+                        {value ? new Date(value).toLocaleDateString() : t('kyc.dob')}
                       </Text>
                     </TouchableOpacity>
                     {showDatePicker && (
@@ -174,7 +176,7 @@ export const KYCForm = ({ route, navigation }: any) => {
                   </>
                 )}
               />
-              {errors.dateOfBirth && <Text style={styles.errorText}>{errors.dateOfBirth.message}</Text>}
+              {errors.dateOfBirth && <Text style={styles.errorText}>{t(errors.dateOfBirth.message!)}</Text>}
             </View>
 
             <Controller
@@ -182,25 +184,25 @@ export const KYCForm = ({ route, navigation }: any) => {
               name="gender"
               render={({ field: { onChange, value } }) => (
                 <RadioGroup
-                  label="Gender"
+                  label={t('kyc.gender')}
                   options={[
-                    { label: 'Male', value: 'Male' },
-                    { label: 'Female', value: 'Female' },
-                    { label: 'Other', value: 'Other' },
+                    { label: t('kyc.male'), value: 'Male' },
+                    { label: t('kyc.female'), value: 'Female' },
+                    { label: t('kyc.other'), value: 'Other' },
                   ]}
                   selectedValue={value}
                   onValueChange={onChange}
-                  error={errors.gender?.message}
+                  error={errors.gender?.message ? t(errors.gender.message) : undefined}
                 />
               )}
             />
           </View>
 
         <View style={[styles.stepContainer, { display: currentStep === 2 ? 'flex' : 'none' }]}>
-            <Text style={styles.stepTitle}>Address Details</Text>
+            <Text style={styles.stepTitle}>{t('kyc.addressDetailsTitle')}</Text>
             
             <View style={styles.field}>
-              <Text style={styles.label}>House No. / Village</Text>
+              <Text style={styles.label}>{t('kyc.houseNo')}</Text>
               <Controller
                 control={control}
                 name="houseNo"
@@ -211,7 +213,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Gram Panchayat</Text>
+              <Text style={styles.label}>{t('kyc.panchayat')}</Text>
               <Controller
                 control={control}
                 name="gramPanchayat"
@@ -222,7 +224,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>District</Text>
+              <Text style={styles.label}>{t('buyer.district')}</Text>
               <Controller
                 control={control}
                 name="district"
@@ -233,7 +235,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>State</Text>
+              <Text style={styles.label}>{t('kyc.state')}</Text>
               <Controller
                 control={control}
                 name="state"
@@ -243,7 +245,7 @@ export const KYCForm = ({ route, navigation }: any) => {
                       onValueChange={onChange}
                       items={INDIAN_STATES}
                       value={value}
-                      placeholder={{ label: 'Select State', value: '' }}
+                      placeholder={{ label: t('kyc.state'), value: '' }}
                       style={pickerStyles}
                     />
                   </View>
@@ -252,7 +254,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>PIN Code</Text>
+              <Text style={styles.label}>{t('kyc.pinCode')}</Text>
               <Controller
                 control={control}
                 name="pinCode"
@@ -269,7 +271,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Landmark (Optional)</Text>
+              <Text style={styles.label}>{t('kyc.landmark')}</Text>
               <Controller
                 control={control}
                 name="landmark"
@@ -281,10 +283,10 @@ export const KYCForm = ({ route, navigation }: any) => {
           </View>
 
         <View style={[styles.stepContainer, { display: currentStep === 3 ? 'flex' : 'none' }]}>
-            <Text style={styles.stepTitle}>Crop Information</Text>
+            <Text style={styles.stepTitle}>{t('kyc.cropInfoTitle')}</Text>
             
             <View style={styles.field}>
-              <Text style={styles.label}>Primary Crop</Text>
+              <Text style={styles.label}>{t('buyer.primaryCrop')}</Text>
               <Controller
                 control={control}
                 name="primaryCrop"
@@ -294,7 +296,7 @@ export const KYCForm = ({ route, navigation }: any) => {
                       onValueChange={onChange}
                       items={CROP_OPTIONS}
                       value={value}
-                      placeholder={{ label: 'Select Primary Crop', value: '' }}
+                      placeholder={{ label: t('buyer.primaryCrop'), value: '' }}
                       style={pickerStyles}
                     />
                   </View>
@@ -303,7 +305,7 @@ export const KYCForm = ({ route, navigation }: any) => {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>Secondary Crop (Optional)</Text>
+              <Text style={styles.label}>{t('kyc.secondaryCrop')}</Text>
               <Controller
                 control={control}
                 name="secondaryCrop"
@@ -313,7 +315,7 @@ export const KYCForm = ({ route, navigation }: any) => {
                       onValueChange={onChange}
                       items={CROP_OPTIONS}
                       value={value}
-                      placeholder={{ label: 'Select Secondary Crop', value: '' }}
+                      placeholder={{ label: t('kyc.secondaryCrop'), value: '' }}
                       style={pickerStyles}
                     />
                   </View>
@@ -326,8 +328,8 @@ export const KYCForm = ({ route, navigation }: any) => {
               name="otherCrops"
               render={({ field: { onChange, value } }) => (
                 <TagInput
-                  label="Other Crops"
-                  placeholder="Type Crop Name"
+                  label={t('kyc.otherCrops')}
+                  placeholder={t('kyc.otherCrops')}
                   tags={value || []}
                   onTagsChange={onChange}
                 />
@@ -336,17 +338,17 @@ export const KYCForm = ({ route, navigation }: any) => {
           </View>
 
         <View style={[styles.stepContainer, { display: currentStep === 4 ? 'flex' : 'none' }]}>
-            <Text style={styles.stepTitle}>Consent & Declaration</Text>
+            <Text style={styles.stepTitle}>{t('kyc.consentTitle')}</Text>
             <View style={styles.consentCard}>
               <Controller
                 control={control}
                 name="confirmCorrect"
                 render={({ field: { onChange, value } }) => (
                   <CheckboxItem
-                    label="I confirm that the information provided is correct and true to the best of my knowledge."
+                    label={t('kyc.confirmDetails')}
                     checked={value}
                     onPress={() => onChange(!value)}
-                    error={errors.confirmCorrect?.message}
+                    error={errors.confirmCorrect?.message ? t(errors.confirmCorrect.message) : undefined}
                   />
                 )}
               />
@@ -368,24 +370,24 @@ export const KYCForm = ({ route, navigation }: any) => {
                         {value && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
                       </TouchableOpacity>
                       <Text style={styles.checkboxLabel}>
-                        I agree to KisanSeva's{' '}
+                        {t('kyc.agreeTerms')}{' '}
                         <Text 
                           style={styles.legalLinkText} 
                           onPress={() => navigation.navigate('TermsOfUse')}
                         >
-                          Terms of Use
+                          {t('profile.termsOfService')}
                         </Text>{' '}
-                        and{' '}
+                        {t('common.and', { defaultValue: 'and' })}{' '}
                         <Text 
                           style={styles.legalLinkText} 
                           onPress={() => navigation.navigate('PrivacyPolicy')}
                         >
-                          Privacy Policy
+                          {t('profile.privacyPolicy')}
                         </Text>.
                       </Text>
                     </View>
-                    {errors.agreeTerms && (
-                      <Text style={styles.customErrorText}>{errors.agreeTerms.message}</Text>
+                    {errors.agreeTerms && errors.agreeTerms.message && (
+                      <Text style={styles.customErrorText}>{t(errors.agreeTerms.message)}</Text>
                     )}
                   </View>
                 )}
@@ -395,17 +397,17 @@ export const KYCForm = ({ route, navigation }: any) => {
                 name="authorizeData"
                 render={({ field: { onChange, value } }) => (
                   <CheckboxItem
-                    label="I authorize KisanSeva to use my data for government subsidy updates and agricultural advisory services."
+                    label={t('kyc.authorizeData')}
                     checked={value}
                     onPress={() => onChange(!value)}
-                    error={errors.authorizeData?.message}
+                    error={errors.authorizeData?.message ? t(errors.authorizeData.message as string) : undefined}
                   />
                 )}
               />
             </View>
             <View style={styles.summaryCard}>
               <CheckCircle2 size={48} color={Colors.primary} />
-              <Text style={styles.summaryText}>You're almost there! Review your information and submit.</Text>
+              <Text style={styles.summaryText}>{t('kyc.successDesc')}</Text>
             </View>
           </View>
       </>
@@ -415,10 +417,10 @@ export const KYCForm = ({ route, navigation }: any) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={prevStep} style={styles.headerButton}>
+        <TouchableOpacity onPress={prevStep} style={styles.headerButton} accessibilityLabel={t('accessibility.back_button')}>
           <ArrowLeft size={24} color={Colors.text.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Complete Your KYC</Text>
+        <Text style={styles.headerTitle}>{t('kyc.kycTitle')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -430,7 +432,7 @@ export const KYCForm = ({ route, navigation }: any) => {
         <View style={styles.footer}>
           {currentStep < 4 ? (
             <TouchableOpacity style={styles.nextButton} onPress={nextStep}>
-              <Text style={styles.buttonText}>Next Step</Text>
+              <Text style={styles.buttonText}>{t('kyc.nextStep')}</Text>
               <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
             </TouchableOpacity>
           ) : (
@@ -438,20 +440,37 @@ export const KYCForm = ({ route, navigation }: any) => {
               style={[styles.submitButton, submitting && styles.disabledButton]} 
               onPress={handleSubmit(onSubmit, (errors) => {
                 console.log('Validation Errors:', errors);
-                Alert.alert('Validation Error', 'Please check previous steps for missing or incorrect information. Errors: ' + Object.keys(errors).join(', '));
+                let errorMsg = t('validation.fill_required', { defaultValue: 'Please fill all required fields.' });
+                
+                const hasPersonalErrors = errors.fullName || errors.gender || errors.dateOfBirth;
+                const hasAddressErrors = errors.houseNo || errors.gramPanchayat || errors.district || errors.state || errors.pinCode;
+                const hasCropErrors = errors.primaryCrop;
+                const hasConsentErrors = errors.confirmCorrect || errors.agreeTerms || errors.authorizeData;
+                
+                if (hasPersonalErrors) {
+                  errorMsg = t('validation.personal_incomplete');
+                } else if (hasAddressErrors) {
+                  errorMsg = t('validation.address_incomplete');
+                } else if (hasCropErrors) {
+                  errorMsg = t('validation.crop_incomplete', { defaultValue: 'Please fill all crop details correctly.' });
+                } else if (hasConsentErrors) {
+                  errorMsg = t('validation.consent_incomplete', { defaultValue: 'Please accept all agreements and declarations to continue.' });
+                }
+                
+                Alert.alert(t('validation.incomplete'), errorMsg);
               })}
               disabled={submitting}
             >
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.buttonText}>Submit KYC</Text>
+                <Text style={styles.buttonText}>{t('kyc.submitKyc')}</Text>
               )}
             </TouchableOpacity>
           )}
           {currentStep > 1 && (
             <TouchableOpacity style={styles.backLink} onPress={prevStep}>
-              <Text style={styles.backLinkText}>Go Back</Text>
+              <Text style={styles.backLinkText}>{t('kyc.prevStep')}</Text>
             </TouchableOpacity>
           )}
         </View>

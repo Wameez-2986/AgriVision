@@ -28,9 +28,9 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
     if (!agreed) {
       setError(true);
       Alert.alert(
-        'Agreement Required',
-        'You must read and agree to KisanSeva\'s Terms of Use and Privacy Policy to continue.',
-        [{ text: 'OK' }]
+        t('kyc.confirmTitle', { defaultValue: 'Agreement Required' }),
+        t('auth.termsError', { defaultValue: "You must read and agree to KisanSeva's Terms of Use and Privacy Policy to continue." }),
+        [{ text: t('common.ok') }]
       );
       return;
     }
@@ -40,7 +40,7 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
       const lowercaseRole = role.toLowerCase() as 'farmer' | 'buyer';
       await selectRole(lowercaseRole);
     } catch (err: any) {
-      Alert.alert('Error', 'Failed to save selected role. Please try again.');
+      Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to save selected role. Please try again.' }));
     } finally {
       setSaving(false);
     }
@@ -60,6 +60,7 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
             onPress={() => handleSelectRole('Farmer')}
             activeOpacity={0.8}
             disabled={saving}
+            accessibilityRole="button"
           >
             <View style={[styles.iconContainer, styles.farmerIcon]}>
               <Text style={styles.roleEmoji}>🌾</Text>
@@ -73,6 +74,7 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
             onPress={() => handleSelectRole('Buyer')}
             activeOpacity={0.8}
             disabled={saving}
+            accessibilityRole="button"
           >
             <View style={[styles.iconContainer, styles.buyerIcon]}>
               <Text style={styles.roleEmoji}>🛒</Text>
@@ -96,28 +98,30 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
                 if (error) setError(false);
               }}
               activeOpacity={0.7}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agreed }}
             >
               {agreed && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
             </TouchableOpacity>
             <Text style={styles.checkboxLabel}>
-              I agree to KisanSeva's{' '}
+              {t('kyc.agreeTerms')}{' '}
               <Text 
                 style={styles.legalLinkText} 
                 onPress={() => navigation.navigate('TermsOfUse')}
               >
-                Terms of Use
+                {t('profile.termsOfService')}
               </Text>{' '}
-              and{' '}
+              {t('common.and', { defaultValue: 'and' })}{' '}
               <Text 
                 style={styles.legalLinkText} 
                 onPress={() => navigation.navigate('PrivacyPolicy')}
               >
-                Privacy Policy
+                {t('profile.privacyPolicy')}
               </Text>.
             </Text>
           </View>
           {error && !agreed && (
-            <Text style={styles.customErrorText}>You must agree to terms to continue.</Text>
+            <Text style={styles.customErrorText}>{t('validation.agree_terms', { defaultValue: 'You must agree to terms to continue.' })}</Text>
           )}
         </View>
 
@@ -254,6 +258,6 @@ const styles = StyleSheet.create({
     color: '#D32F2F',
     fontSize: 12,
     marginTop: 4,
-    marginLeft: 36,
+    marginStart: 36,
   },
 });

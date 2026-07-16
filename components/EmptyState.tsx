@@ -9,6 +9,8 @@ import { SearchX } from 'lucide-react-native';
 import { Colors, Theme } from '../constants/theme';
 import { PrimaryButton } from './PrimaryButton';
 
+import { useTranslation } from 'react-i18next';
+
 interface EmptyStateProps {
   icon?: React.ReactNode;
   title: string;
@@ -23,9 +25,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   title,
   message,
   onRetry,
-  retryText = 'Refresh',
+  retryText,
   style
 }) => {
+  const { t } = useTranslation();
+  const finalRetryText = retryText || t('common.retry');
   return (
     <View style={[styles.container, style]}>
       <View style={styles.iconContainer}>{icon}</View>
@@ -33,7 +37,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <Text style={styles.message}>{message}</Text>
       {onRetry && (
         <PrimaryButton 
-          title={retryText} 
+          title={finalRetryText} 
           onPress={onRetry} 
           style={styles.retryBtn} 
         />

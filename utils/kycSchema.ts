@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const kycSchema = z.object({
   // Step 1: Personal Information
-  fullName: z.string().min(2, 'Name must be at least 2 characters'),
-  phoneNumber: z.string().length(10, 'Phone number must be exactly 10 digits').regex(/^\d+$/, 'Phone number must contain only numbers'),
+  fullName: z.string().min(2, 'validation.name_min'),
+  phoneNumber: z.string().length(10, 'validation.phone_digits').regex(/^\d+$/, 'validation.phone_numbers'),
   dateOfBirth: z.date().refine((date) => {
     const today = new Date();
     let age = today.getFullYear() - date.getFullYear();
@@ -12,31 +12,31 @@ export const kycSchema = z.object({
       age--;
     }
     return age >= 18;
-  }, 'You must be at least 18 years old'),
+  }, 'validation.age_limit'),
   gender: z.enum(['Male', 'Female', 'Other']),
 
   // Step 2: Address Details
-  houseNo: z.string().min(1, 'House No. / Village is required'),
-  gramPanchayat: z.string().min(1, 'Gram Panchayat is required'),
-  district: z.string().min(1, 'District is required'),
-  state: z.string().min(1, 'State is required'),
-  pinCode: z.string().length(6, 'PIN Code must be exactly 6 digits').regex(/^\d+$/, 'PIN Code must contain only numbers'),
+  houseNo: z.string().min(1, 'validation.house_required'),
+  gramPanchayat: z.string().min(1, 'validation.panchayat_required'),
+  district: z.string().min(1, 'validation.district_required'),
+  state: z.string().min(1, 'validation.state_required'),
+  pinCode: z.string().length(6, 'validation.pincode_digits').regex(/^\d+$/, 'validation.pincode_numbers'),
   landmark: z.string().optional(),
 
   // Step 3: Crop Information
-  primaryCrop: z.string().min(1, 'Primary crop is required'),
+  primaryCrop: z.string().min(1, 'validation.crop_required'),
   secondaryCrop: z.string().optional(),
   otherCrops: z.array(z.string()).optional(),
 
   // Step 4: Consent
   confirmCorrect: z.boolean().refine(val => val === true, {
-    message: 'You must confirm the information',
+    message: 'validation.confirm_required',
   }),
   agreeTerms: z.boolean().refine(val => val === true, {
-    message: 'You must agree to terms',
+    message: 'validation.terms_required',
   }),
   authorizeData: z.boolean().refine(val => val === true, {
-    message: 'You must authorize data use',
+    message: 'validation.data_required',
   }),
 });
 

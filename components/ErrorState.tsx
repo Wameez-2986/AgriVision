@@ -9,6 +9,8 @@ import { AlertCircle } from 'lucide-react-native';
 import { Colors, Theme } from '../constants/theme';
 import { PrimaryButton } from './PrimaryButton';
 
+import { useTranslation } from 'react-i18next';
+
 interface ErrorStateProps {
   title?: string;
   message: string;
@@ -17,21 +19,24 @@ interface ErrorStateProps {
 }
 
 export const ErrorState: React.FC<ErrorStateProps> = ({
-  title = 'Something went wrong',
+  title,
   message,
   onRetry,
   style
 }) => {
+  const { t } = useTranslation();
+  const finalTitle = title || t('common.error');
+
   return (
     <View style={[styles.container, style]}>
       <View style={styles.iconContainer}>
         <AlertCircle size={64} color="#E53935" />
       </View>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title}>{finalTitle}</Text>
       <Text style={styles.message}>{message}</Text>
       {onRetry && (
         <PrimaryButton 
-          title="Try Again" 
+          title={t('common.retry')} 
           onPress={onRetry} 
           style={styles.retryBtn} 
         />

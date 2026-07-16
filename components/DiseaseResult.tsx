@@ -2,12 +2,15 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { AlertTriangle, Info, CheckCircle2, FlaskConical, Leaf, ShieldAlert } from 'lucide-react-native';
 import { Colors } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 interface DiseaseResultProps {
   result: any;
 }
 
 export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
+  const { t } = useTranslation();
+
   const getSeverityColor = (severity: string) => {
     switch (severity.toLowerCase()) {
       case 'healthy': return '#4CAF50';
@@ -29,14 +32,14 @@ export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
             <Text style={[styles.badgeText, { color: severityColor }]}>{result.severity.toUpperCase()}</Text>
           </View>
         </View>
-        <Text style={styles.confidence}>Analysis Confidence: {result.confidence}%</Text>
-        <Text style={styles.crop}><Leaf size={14} color={Colors.text.secondary} style={{marginRight: 4}}/> Affected Crop: {result.crop}</Text>
+        <Text style={styles.confidence}>{t('disease.confidence')}: {result.confidence}%</Text>
+        <Text style={styles.crop}><Leaf size={14} color={Colors.text.secondary} style={{marginEnd: 4}}/> {t('disease.crop', { defaultValue: 'Affected Crop' })}: {result.crop}</Text>
       </View>
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Info size={20} color={Colors.primary} />
-          <Text style={styles.sectionTitle}>Description</Text>
+          <Text style={styles.sectionTitle}>{t('buyer.description')}</Text>
         </View>
         <Text style={styles.bodyText}>{result.description}</Text>
       </View>
@@ -44,7 +47,7 @@ export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <AlertTriangle size={20} color="#FF9800" />
-          <Text style={styles.sectionTitle}>Symptoms</Text>
+          <Text style={styles.sectionTitle}>{t('disease.symptoms', { defaultValue: 'Symptoms' })}</Text>
         </View>
         {result.symptoms.map((sym: string, i: number) => (
           <View key={i} style={styles.listItem}>
@@ -57,10 +60,10 @@ export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <FlaskConical size={20} color={Colors.secondary} />
-          <Text style={styles.sectionTitle}>Recommended Treatments</Text>
+          <Text style={styles.sectionTitle}>{t('disease.treatments')}</Text>
         </View>
 
-        <Text style={styles.subTitle}>Chemical Options</Text>
+        <Text style={styles.subTitle}>{t('disease.chemicalTreatment')}</Text>
         {result.treatments.chemical.map((item: string, i: number) => (
           <View key={`chem-${i}`} style={styles.listItem}>
             <CheckCircle2 size={16} color={Colors.secondary} />
@@ -68,7 +71,7 @@ export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
           </View>
         ))}
 
-        <Text style={styles.subTitle}>Organic Options</Text>
+        <Text style={styles.subTitle}>{t('disease.organicTreatment')}</Text>
         {result.treatments.organic.map((item: string, i: number) => (
           <View key={`org-${i}`} style={styles.listItem}>
             <CheckCircle2 size={16} color="#8BC34A" />
@@ -80,7 +83,7 @@ export const DiseaseResult: React.FC<DiseaseResultProps> = ({ result }) => {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <ShieldAlert size={20} color="#2196F3" />
-          <Text style={styles.sectionTitle}>Prevention</Text>
+          <Text style={styles.sectionTitle}>{t('disease.prevention')}</Text>
         </View>
         <Text style={styles.bodyText}>{result.prevention}</Text>
       </View>
@@ -169,7 +172,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: 8,
     gap: 8,
-    paddingRight: 16,
+    paddingEnd: 16,
   },
   bullet: {
     width: 6,

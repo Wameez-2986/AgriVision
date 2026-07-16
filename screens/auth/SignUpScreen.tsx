@@ -20,7 +20,19 @@ import { useTranslation } from 'react-i18next';
 
 export const SignUpScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
-  const { signUp, fetchStatus } = useSignUp();
+  const { signUp, fetchStatus } = useSignUp() as any;
+
+  const getLocalizedError = (err: any, fallbackKey: string, defaultFallbackMsg: string) => {
+    if (err?.errors?.[0]?.code) {
+      const errCode = err.errors[0].code;
+      const translationKey = `auth.errors.${errCode}`;
+      const translated = t(translationKey);
+      if (translated && translated !== translationKey) {
+        return translated;
+      }
+    }
+    return t(fallbackKey, { defaultValue: defaultFallbackMsg });
+  };
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,15 +43,15 @@ export const SignUpScreen = ({ navigation }: any) => {
   const handleSignUpSubmit = async () => {
     if (!signUp) return;
     if (!email || !password || !confirmPassword) {
-      Alert.alert('Validation Error', 'Please fill in all fields.');
+      Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert('Validation Error', 'Passwords do not match.');
+      Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
     if (password.length < 8) {
-      Alert.alert('Validation Error', 'Password must be at least 8 characters long.');
+      Alert.alert(t('common.error'), t('validation.password_too_short', { defaultValue: 'Password must be at least 8 characters long.' }));
       return;
     }
 
@@ -57,11 +69,8 @@ export const SignUpScreen = ({ navigation }: any) => {
       await signUp.verifications.sendEmailCode();
     } catch (err: any) {
       console.error('Sign-Up Error:', err);
-      let errMsg = 'Failed to sign up.';
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert('Registration Failed', errMsg);
+      const errMsg = getLocalizedError(err, 'auth.signUpFailed', 'Failed to sign up.');
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setLoading(false);
     }
@@ -70,7 +79,7 @@ export const SignUpScreen = ({ navigation }: any) => {
   const handleVerifyCode = async () => {
     if (!signUp) return;
     if (!code) {
-      Alert.alert('Validation Error', 'Please enter the verification code.');
+      Alert.alert(t('common.error'), t('validation.enter_code', { defaultValue: 'Please enter the verification code.' }));
       return;
     }
 
@@ -86,21 +95,18 @@ export const SignUpScreen = ({ navigation }: any) => {
 
       if (signUp.status === 'complete') {
         await signUp.finalize({
-          navigate: ({ session }) => {
-            // Success! The session is finalized, and AuthContext will synchronize with Supabase automatically.
+          navigate: ({ session }: any) => {
+            // Success! The session is finalized, and AuthContext will synchronize automatically.
           },
         });
       } else {
         console.error('Verification succeeded but sign up not complete:', signUp);
-        Alert.alert('Registration Incomplete', 'Sign-up status is incomplete. Please contact support.');
+        Alert.alert(t('common.error'), t('auth.signUpIncomplete', { defaultValue: 'Sign-up status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
       console.error('Verification Error:', err);
-      let errMsg = 'Invalid verification code.';
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert('Verification Failed', errMsg);
+      const errMsg = getLocalizedError(err, 'validation.invalid_code', 'Invalid verification code.');
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setLoading(false);
     }
@@ -111,14 +117,11 @@ export const SignUpScreen = ({ navigation }: any) => {
     setLoading(true);
     try {
       await signUp.verifications.sendEmailCode();
-      Alert.alert('Code Sent', 'A new verification code has been sent to your email.');
+      Alert.alert(t('auth.codeSent', { defaultValue: 'Code Sent' }), t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' }));
     } catch (err: any) {
       console.error('Resend Code Error:', err);
-      let errMsg = 'Failed to resend code.';
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert('Error', errMsg);
+      const errMsg = getLocalizedError(err, 'auth.resetCodeSentFailed', 'Failed to resend code.');
+      Alert.alert(t('common.error'), errMsg);
     } finally {
       setLoading(false);
     }
@@ -143,16 +146,21 @@ export const SignUpScreen = ({ navigation }: any) => {
         >
           <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Text style={styles.title}>Verify Account</Text>
-              <Text style={styles.subtext}>We sent a verification code to your email address: {email}</Text>
+              <Text style={styles.title}>{t('auth.verifyAccount', { defaultValue: 'Verify Account' })}</Text>
+              <Text style={styles.subtext}>
+                {t('auth.verifyAccountDesc', { 
+                  defaultValue: `We sent a verification code to your email address: ${email}`,
+                  email 
+                })}
+              </Text>
             </View>
 
             <View style={styles.form}>
-              <Text style={styles.label}>Verification Code</Text>
+              <Text style={styles.label}>{t('auth.codeLabel')}</Text>
               <View style={styles.codeFieldContainer}>
                 <TextInput
                   style={styles.codeInput}
-                  placeholder="Enter 6-digit code"
+                  placeholder={t('auth.codePlaceholder')}
                   placeholderTextColor={Colors.text.secondary}
                   keyboardType="numeric"
                   maxLength={6}
@@ -163,7 +171,7 @@ export const SignUpScreen = ({ navigation }: any) => {
               </View>
 
               <PrimaryButton 
-                title="Verify Email"
+                title={t('auth.verifyEmail', { defaultValue: 'Verify Email' })}
                 onPress={handleVerifyCode}
                 loading={loading || fetchStatus === 'fetching'}
                 style={styles.button}
@@ -174,7 +182,7 @@ export const SignUpScreen = ({ navigation }: any) => {
                 onPress={handleResendCode}
                 disabled={loading || fetchStatus === 'fetching'}
               >
-                <Text style={styles.resendLinkText}>Resend Code</Text>
+                <Text style={styles.resendLinkText}>{t('auth.resendOtp')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity 
@@ -182,7 +190,7 @@ export const SignUpScreen = ({ navigation }: any) => {
                 onPress={handleStartOver}
                 disabled={loading || fetchStatus === 'fetching'}
               >
-                <Text style={styles.startOverLinkText}>Cancel & Go Back</Text>
+                <Text style={styles.startOverLinkText}>{t('auth.cancelGoBack', { defaultValue: 'Cancel & Go Back' })}</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -202,8 +210,9 @@ export const SignUpScreen = ({ navigation }: any) => {
           <TouchableOpacity 
             onPress={() => navigation.navigate('Login')}
             style={styles.backLink}
+            accessibilityLabel={t('accessibility.back_button')}
           >
-            <Text style={styles.backLinkText}>Back to Sign In</Text>
+            <Text style={styles.backLinkText}>{t('auth.backToSignIn', { defaultValue: 'Back to Sign In' })}</Text>
           </TouchableOpacity>
 
           <View style={styles.header}>
@@ -214,14 +223,14 @@ export const SignUpScreen = ({ navigation }: any) => {
                 resizeMode="contain"
               />
             </View>
-            <Text style={styles.appName}>Create Account</Text>
-            <Text style={styles.subtext}>Join KisanSeva for direct market access</Text>
+            <Text style={styles.appName}>{t('auth.createAccount', { defaultValue: 'Create Account' })}</Text>
+            <Text style={styles.subtext}>{t('auth.signUpDesc', { defaultValue: 'Join KisanSeva for direct market access' })}</Text>
           </View>
 
           <View style={styles.form}>
             <InputField
-              label="Email Address"
-              placeholder="Enter your email"
+              label={t('auth.emailLabel')}
+              placeholder={t('auth.emailPlaceholder')}
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
@@ -230,8 +239,8 @@ export const SignUpScreen = ({ navigation }: any) => {
             />
 
             <InputField
-              label="Password"
-              placeholder="Minimum 8 characters"
+              label={t('auth.passwordLabel')}
+              placeholder={t('auth.passwordPlaceholder')}
               secureTextEntry={true}
               autoCapitalize="none"
               value={password}
@@ -240,8 +249,8 @@ export const SignUpScreen = ({ navigation }: any) => {
             />
 
             <InputField
-              label="Confirm Password"
-              placeholder="Retype your password"
+              label={t('auth.confirmPasswordLabel')}
+              placeholder={t('auth.confirmPasswordPlaceholder')}
               secureTextEntry={true}
               autoCapitalize="none"
               value={confirmPassword}
@@ -250,16 +259,16 @@ export const SignUpScreen = ({ navigation }: any) => {
             />
 
             <PrimaryButton 
-              title="Sign Up"
+              title={t('auth.signUp')}
               onPress={handleSignUpSubmit}
               loading={loading}
               style={styles.button}
             />
 
             <View style={styles.registerContainer}>
-              <Text style={styles.registerLabel}>Already have an account? </Text>
+              <Text style={styles.registerLabel}>{t('auth.alreadyHaveAccount', { defaultValue: 'Already have an account? ' })}</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Login')} disabled={loading}>
-                <Text style={styles.registerLink}>Sign In</Text>
+                <Text style={styles.registerLink}>{t('auth.signIn')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -282,7 +291,7 @@ const styles = StyleSheet.create({
   backLink: {
     position: 'absolute',
     top: 20,
-    left: 20,
+    start: 20,
     zIndex: 10,
   },
   backLinkText: {
@@ -373,7 +382,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.text.primary,
     marginBottom: Theme.spacing.xs,
-    marginLeft: 4,
+    marginStart: 4,
   },
   codeFieldContainer: {
     marginBottom: Theme.spacing.lg,

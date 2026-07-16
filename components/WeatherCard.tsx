@@ -3,6 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Cloud, Sun, CloudRain, CloudLightning } from 'lucide-react-native';
 import { Colors } from '../constants/theme';
 
+import { useTranslation } from 'react-i18next';
+
 export const WeatherIcon = ({ icon, size = 24, color = Colors.primary }: { icon: string, size?: number, color?: string }) => {
   switch (icon) {
     case 'sun': return <Sun size={size} color={color} />;
@@ -15,9 +17,12 @@ export const WeatherIcon = ({ icon, size = 24, color = Colors.primary }: { icon:
 };
 
 export const WeatherDayCard = ({ item }: { item: any }) => {
+  const { t } = useTranslation();
+  const translatedDay = t(`weather.days.${item.day}`, { defaultValue: item.day });
+
   return (
     <View style={styles.card}>
-      <Text style={styles.day}>{item.day}</Text>
+      <Text style={styles.day}>{translatedDay}</Text>
       <WeatherIcon icon={item.icon} size={32} color={Colors.primary} />
       <View style={styles.temps}>
         <Text style={styles.max}>{item.max}°</Text>

@@ -6,8 +6,10 @@ import { Camera, Image as ImageIcon, ScanSearch, RefreshCw, ArrowLeft } from 'lu
 import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { DiseaseResult } from '../../components/DiseaseResult';
+import { useTranslation } from 'react-i18next';
 
 export const DiseaseDetectionScreen = ({ navigation }: any) => {
+  const { t } = useTranslation();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -65,10 +67,10 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
 
   const renderHeader = () => (
     <View style={styles.topNav}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('accessibility.back_button')}>
         <ArrowLeft size={24} color={Colors.text.primary} />
       </TouchableOpacity>
-      <Text style={styles.navTitle}>Disease Scanner</Text>
+      <Text style={styles.navTitle}>{t('disease.title')}</Text>
       <View style={{ width: 40 }} />
     </View>
   );
@@ -81,9 +83,9 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
           <DiseaseResult result={result} />
         </ScrollView>
         <View style={styles.floatingAction}>
-          <TouchableOpacity style={styles.resetBtn} onPress={reset}>
+          <TouchableOpacity style={styles.resetBtn} onPress={reset} accessibilityRole="button">
             <RefreshCw size={20} color="#fff" />
-            <Text style={styles.resetBtnText}>New Scan</Text>
+            <Text style={styles.resetBtnText}>{t('disease.newScan')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -95,8 +97,8 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
       {renderHeader()}
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <Text style={styles.title}>Crop Disease AI Analysis</Text>
-        <Text style={styles.subtitle}>Take a clear picture of the affected leaf or fruit to get instant diagnosis and treatment recommendations.</Text>
+        <Text style={styles.title}>{t('disease.analysisTitle')}</Text>
+        <Text style={styles.subtitle}>{t('disease.subtitle')}</Text>
       </View>
 
       <View style={styles.imageSection}>
@@ -105,7 +107,7 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
         ) : (
           <View style={styles.placeholder}>
             <ScanSearch size={64} color={Colors.primary + '80'} />
-            <Text style={styles.placeholderText}>Position the affected area clearly in the frame</Text>
+            <Text style={styles.placeholderText}>{t('disease.placeholderText')}</Text>
           </View>
         )}
       </View>
@@ -113,29 +115,29 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
       {isAnalyzing ? (
         <View style={styles.analyzingContainer}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.analyzingText}>AI is analyzing the symptoms...</Text>
+          <Text style={styles.analyzingText}>{t('disease.analyzingText')}</Text>
         </View>
       ) : (
         <View style={styles.actionsContainer}>
           {!imageUri ? (
             <View style={styles.selectButtons}>
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleTakeImage}>
+              <TouchableOpacity style={styles.primaryBtn} onPress={handleTakeImage} accessibilityLabel={t('accessibility.camera_btn')} accessibilityRole="button">
                 <Camera size={24} color="#fff" />
-                <Text style={styles.primaryBtnText}>Click Photo</Text>
+                <Text style={styles.primaryBtnText}>{t('disease.clickPhoto')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={handlePickImage}>
+              <TouchableOpacity style={styles.secondaryBtn} onPress={handlePickImage} accessibilityLabel={t('accessibility.gallery_btn')} accessibilityRole="button">
                 <ImageIcon size={24} color={Colors.primary} />
-                <Text style={styles.secondaryBtnText}>Upload from Gallery</Text>
+                <Text style={styles.secondaryBtnText}>{t('disease.uploadGallery')}</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.scanButtons}>
-              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={reset}>
-                <Text style={styles.secondaryBtnText}>Retake</Text>
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 1 }]} onPress={reset} accessibilityRole="button">
+                <Text style={styles.secondaryBtnText}>{t('disease.retake')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.primaryBtn, { flex: 2 }]} onPress={analyzeImage}>
+              <TouchableOpacity style={[styles.primaryBtn, { flex: 2 }]} onPress={analyzeImage} accessibilityRole="button">
                 <ScanSearch size={24} color="#fff" />
-                <Text style={styles.primaryBtnText}>Detect Disease</Text>
+                <Text style={styles.primaryBtnText}>{t('disease.detectDisease')}</Text>
               </TouchableOpacity>
             </View>
           )}

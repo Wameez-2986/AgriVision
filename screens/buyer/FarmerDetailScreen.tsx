@@ -59,7 +59,12 @@ export const FarmerDetailScreen = ({ route, navigation }: any) => {
   return (
     <SafeAreaView style={styles.safeContainer}>
       <View style={styles.topHeader}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity 
+          style={styles.backButton} 
+          onPress={() => navigation.goBack()}
+          accessibilityLabel={t('accessibility.back_button')}
+          accessibilityRole="button"
+        >
           <ChevronLeft size={28} color={Colors.text.primary} />
         </TouchableOpacity>
         <Text style={styles.titleText}>{t('buyer.farmerDetails')}</Text>
@@ -197,8 +202,8 @@ const styles = StyleSheet.create({
   heroMain: { flexDirection: 'row', alignItems: 'center', marginBottom: 30 },
   profileAvatar: { width: 90, height: 90, borderRadius: 32, backgroundColor: Colors.primary + '10', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: Colors.primary + '20' },
   avatarInitial: { fontSize: 42, fontWeight: '900', color: Colors.primary },
-  verifiedIconWrap: { position: 'absolute', top: -8, right: -8, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 2 },
-  heroInfo: { marginLeft: 20, flex: 1 },
+  verifiedIconWrap: { position: 'absolute', top: -8, end: -8, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 2 },
+  heroInfo: { marginStart: 20, flex: 1 },
   farmerNameText: { fontSize: 26, fontWeight: '900', color: Colors.text.primary, marginBottom: 8 },
   statusBadge: { backgroundColor: Colors.primary + '10', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, alignSelf: 'flex-start' },
   statusLabel: { color: Colors.primary, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
@@ -222,7 +227,7 @@ const styles = StyleSheet.create({
   produceSection: { marginTop: 8 },
   produceHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   seeAllText: { fontSize: 14, color: Colors.primary, fontWeight: '800' },
-  horizontalListArea: { paddingRight: 24, gap: 16 },
+  horizontalListArea: { paddingEnd: 24, gap: 16 },
   productCardWrap: { width: 220 },
   emptyList: { padding: 40, alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 24, borderStyle: 'dashed', borderWidth: 1, borderColor: Colors.border },
   emptyListText: { color: Colors.text.secondary, marginTop: 12, fontWeight: '600' },
