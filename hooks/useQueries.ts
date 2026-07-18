@@ -67,6 +67,21 @@ export const useFarmerProducts = (farmerId: string) => {
   });
 };
 
+// Returns only farmers that have been geocoded (latitude + longitude not null)
+// Used by the OSM Map View screen
+export const useFarmersWithLocation = () => {
+  return useQuery({
+    queryKey: ['farmers', 'with-location'],
+    queryFn: async () => {
+      const all = await api.getFarmers();
+      return all.filter(
+        (f: any) => f.latitude != null && f.longitude != null
+      );
+    },
+    staleTime: STALE_TIME,
+  });
+};
+
 // Mutations
 export const useAddProduct = () => {
   const queryClient = useQueryClient();

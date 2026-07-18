@@ -9,6 +9,7 @@ import { Colors } from '../../constants/theme';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
+import { sendProductNotificationToBuyers } from '../../services/notificationService';
 
 const CATEGORIES = ['Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
 const UNITS = ['kg', 'quintal', 'dozen', 'piece'];
@@ -99,6 +100,17 @@ export const AddProductScreen = ({ navigation, route }: any) => {
       };
       
       await api.submitProduct(payload);
+
+      // Fire-and-forget: notify all buyers about new produce (doesn't block the UI)
+      if (!isEdit) {
+        sendProductNotificationToBuyers({
+          name,
+          location: locationStr,
+          category,
+          price: Number(price),
+          unit,
+        });
+      }
       
       Alert.alert(t('common.success'), t(isEdit ? 'validation.product_updated' : 'validation.product_added'), [
         { text: t('common.ok'), onPress: () => navigation.goBack() }

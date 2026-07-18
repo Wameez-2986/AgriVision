@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth as useClerkAuth, useUser as useClerkUser } from '@clerk/clerk-expo';
 import { api } from '../services/api';
+import { registerForPushNotificationsAsync } from '../services/notificationService';
+import * as Notifications from 'expo-notifications';
+import { supabase } from '../services/supabaseClient';
 
 export interface User {
   id: string;
@@ -40,6 +43,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const response = await api.syncUser(clerkUser);
           if (active && response.success) {
             setDbUser(response.user);
+            // Silently register/refresh Expo push token on every login
+            registerForPushNotificationsAsync(response.user.id).catch(
+              (err) => console.warn('Push token registration failed:', err)
+            );
           }
         } catch (error) {
           console.error('Error syncing Clerk user with Supabase:', error);
@@ -63,6 +70,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setDbLoading(true);
     try {
+      // Clear token for this user before completing sign-out
+      try {
+        const tokenData = await Notifications.getExpoPushTokenAsync({
+          projectId: '32030d11-d1fc-4205-891c-76b5494d0d6c',
+        });
+        if (tokenData?.data) {
+          await supabase
+            .from('device_tokens')
+            .delete()
+            .eq('token', tokenData.data);
+        }
+      } catch (err) {
+        console.warn('Failed to clear device push token on logout:', err);
+      }
+
       await signOut();
       setDbUser(null);
     } catch (error) {

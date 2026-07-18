@@ -1,0 +1,1077 @@
+import React, { useEffect, useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  FlatList,
+  TouchableOpacity,
+  Modal,
+  ScrollView,
+  RefreshControl,
+  ActivityIndicator,
+  SafeAreaView,
+  StatusBar
+} from 'react-native';
+import {
+  ArrowLeft,
+  Search,
+  SlidersHorizontal,
+  Bell,
+  MapPin,
+  Settings,
+  TrendingUp,
+  TrendingDown,
+  ChevronRight,
+  Info,
+  Layers,
+  Store,
+  RefreshCw,
+  X
+} from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
+import { priceRepository } from '../../services/priceRepository';
+import { cacheRepository } from '../../services/cacheRepository';
+import { analyticsService } from '../../services/analyticsService';
+import { PriceRecord, CommodityStats } from '../../services/marketModels';
+import { Sparkline } from '../../components/Sparkline';
+import { Colors } from '../../constants/theme';
+
+export const MarketIntelligenceDashboard = ({ navigation }: any) => {
+  const { t } = useTranslation();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [rawPrices, setRawPrices] = useState<PriceRecord[]>([]);
+  
+  // Search & Filters state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
+  const [selectedStateFilter, setSelectedStateFilter] = useState<string>('All');
+  const [selectedDistrictFilter, setSelectedDistrictFilter] = useState<string>('All');
+  const [selectedMarketFilter, setSelectedMarketFilter] = useState<string>('All');
+  const [selectedCommodityFilter, setSelectedCommodityFilter] = useState<string>('All');
+  const [selectedVarietyFilter, setSelectedVarietyFilter] = useState<string>('All');
+  const [sortOption, setSortOption] = useState<string>('gainer'); // 'gainer', 'loser', 'name_asc', 'name_desc', 'price_desc', 'price_asc'
+  
+  // Reset cascades on parent updates
+  const handleStateChange = (state: string) => {
+    setSelectedStateFilter(state);
+    setSelectedDistrictFilter('All');
+    setSelectedMarketFilter('All');
+    setSelectedCommodityFilter('All');
+    setSelectedVarietyFilter('All');
+  };
+
+  const handleDistrictChange = (district: string) => {
+    setSelectedDistrictFilter(district);
+    setSelectedMarketFilter('All');
+    setSelectedCommodityFilter('All');
+    setSelectedVarietyFilter('All');
+  };
+
+  const handleMarketChange = (market: string) => {
+    setSelectedMarketFilter(market);
+    setSelectedCommodityFilter('All');
+    setSelectedVarietyFilter('All');
+  };
+
+  const handleCommodityChange = (commodity: string) => {
+    setSelectedCommodityFilter(commodity);
+    setSelectedVarietyFilter('All');
+  };
+
+  // Modals state
+  const [showFilterModal, setShowFilterModal] = useState(false);
+
+  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('');
+
+  // Load prices
+  const loadData = async (force = false) => {
+    if (force) setRefreshing(true);
+    else setLoading(true);
+    
+    try {
+      const data = await priceRepository.getPrices(force);
+      setRawPrices(data);
+
+      const ts = await cacheRepository.getLastUpdated();
+      if (ts) {
+        const timeStr = new Date(Number(ts)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setLastUpdatedTime(timeStr);
+      } else {
+        setLastUpdatedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      }
+    } catch (err) {
+      console.warn('Failed to load prices in dashboard:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  // Determine data source badge type
+  const dataSource = useMemo<'live' | 'cached' | 'mock'>(() => {
+    if (rawPrices.some((p) => p.isMock)) return 'mock';
+    if (rawPrices.some((p) => p.isFromCache)) return 'cached';
+    return 'live';
+  }, [rawPrices]);
+
+  // Dynamic filter collections populated from raw prices
+  const uniqueStates = useMemo(() => {
+    const states = new Set<string>();
+    rawPrices.forEach(p => {
+      if (p.state) states.add(p.state);
+    });
+    return ['All', ...Array.from(states).sort()];
+  }, [rawPrices]);
+
+  const uniqueDistricts = useMemo(() => {
+    const districts = new Set<string>();
+    rawPrices.forEach(p => {
+      if (selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase()) {
+        if (p.district) districts.add(p.district);
+      }
+    });
+    return ['All', ...Array.from(districts).sort()];
+  }, [rawPrices, selectedStateFilter]);
+
+  const uniqueMarkets = useMemo(() => {
+    const markets = new Set<string>();
+    rawPrices.forEach(p => {
+      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+      if (matchState && matchDistrict) {
+        if (p.market) markets.add(p.market);
+      }
+    });
+    return ['All', ...Array.from(markets).sort()];
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter]);
+
+  const uniqueCommodities = useMemo(() => {
+    const commodities = new Set<string>();
+    rawPrices.forEach(p => {
+      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+      const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
+      if (matchState && matchDistrict && matchMarket) {
+        if (p.commodity) commodities.add(p.commodity);
+      }
+    });
+    return ['All', ...Array.from(commodities).sort()];
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter]);
+
+  const uniqueVarieties = useMemo(() => {
+    const varieties = new Set<string>();
+    rawPrices.forEach(p => {
+      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+      const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
+      const matchCommodity = selectedCommodityFilter === 'All' || p.commodity.toLowerCase() === selectedCommodityFilter.toLowerCase();
+      if (matchState && matchDistrict && matchMarket && matchCommodity) {
+        if (p.variety) varieties.add(p.variety);
+      }
+    });
+    return ['All', ...Array.from(varieties).sort()];
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter, selectedCommodityFilter]);
+
+  // Apply dynamic multi-faceted filters and search query
+  const filteredPrices = useMemo(() => {
+    let result = [...rawPrices];
+
+    if (selectedStateFilter !== 'All') {
+      result = result.filter(p => p.state.toLowerCase() === selectedStateFilter.toLowerCase());
+    }
+    if (selectedDistrictFilter !== 'All') {
+      result = result.filter(p => p.district.toLowerCase() === selectedDistrictFilter.toLowerCase());
+    }
+    if (selectedMarketFilter !== 'All') {
+      result = result.filter(p => p.market.toLowerCase() === selectedMarketFilter.toLowerCase());
+    }
+    if (selectedCommodityFilter !== 'All') {
+      result = result.filter(p => p.commodity.toLowerCase() === selectedCommodityFilter.toLowerCase());
+    }
+    if (selectedVarietyFilter !== 'All') {
+      result = result.filter(p => p.variety.toLowerCase() === selectedVarietyFilter.toLowerCase());
+    }
+
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase().trim();
+      result = result.filter(
+        p =>
+          p.commodity.toLowerCase().includes(query) ||
+          p.variety.toLowerCase().includes(query) ||
+          p.market.toLowerCase().includes(query) ||
+          p.district.toLowerCase().includes(query) ||
+          p.state.toLowerCase().includes(query)
+      );
+    }
+
+    return result;
+  }, [
+    rawPrices,
+    selectedStateFilter,
+    selectedDistrictFilter,
+    selectedMarketFilter,
+    selectedCommodityFilter,
+    selectedVarietyFilter,
+    searchQuery
+  ]);
+
+  // Compute commodity aggregations on filtered subset
+  const commodityStats = useMemo(() => {
+    return analyticsService.getCommodityStats(filteredPrices);
+  }, [filteredPrices]);
+
+  // Search Autocomplete Suggestion matching
+  const searchSuggestions = useMemo(() => {
+    if (!searchQuery) return [];
+    return commodityStats
+      .map(c => c.commodity)
+      .filter(name => name.toLowerCase().includes(searchQuery.toLowerCase()))
+      .slice(0, 5);
+  }, [searchQuery, commodityStats]);
+
+  // Sort commodityStats
+  const filteredAndSortedStats = useMemo(() => {
+    let result = [...commodityStats];
+
+    // Sort order
+    switch (sortOption) {
+      case 'gainer':
+        result.sort((a, b) => (b.priceChangePercent ?? -999) - (a.priceChangePercent ?? -999));
+        break;
+      case 'loser':
+        result.sort((a, b) => (a.priceChangePercent ?? 999) - (b.priceChangePercent ?? 999));
+        break;
+      case 'name_asc':
+        result.sort((a, b) => a.commodity.localeCompare(b.commodity));
+        break;
+      case 'name_desc':
+        result.sort((a, b) => b.commodity.localeCompare(a.commodity));
+        break;
+      case 'price_desc':
+        result.sort((a, b) => b.avgModalPrice - a.avgModalPrice);
+        break;
+      case 'price_asc':
+        result.sort((a, b) => a.avgModalPrice - b.avgModalPrice);
+        break;
+    }
+
+    return result;
+  }, [commodityStats, sortOption]);
+
+  // Header metrics summary
+  const summaryMetrics = useMemo(() => {
+    const totalMandis = new Set(rawPrices.map(p => `${p.state}_${p.district}_${p.market}`)).size;
+    const totalCommodities = commodityStats.length;
+    
+    return {
+      mandis: totalMandis,
+      commodities: totalCommodities,
+      lastUpdated: lastUpdatedTime || '--:--'
+    };
+  }, [rawPrices, commodityStats, lastUpdatedTime]);
+
+  const renderSkeleton = () => (
+    <View style={styles.skeletonList}>
+      {Array.from({ length: 4 }).map((_, idx) => (
+        <View key={`sk-${idx}`} style={styles.skeletonCard}>
+          <View style={styles.skeletonRow}>
+            <View style={styles.skeletonTextLarge} />
+            <View style={styles.skeletonTextSmall} />
+          </View>
+          <View style={[styles.skeletonRow, { marginTop: 12 }]}>
+            <View style={styles.skeletonSparkline} />
+            <View style={styles.skeletonTextMedium} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+
+  const renderCommodityItem = ({ item }: { item: CommodityStats }) => {
+    const isGain = item.priceChangePercent !== null && item.priceChangePercent > 0;
+    const isLoss = item.priceChangePercent !== null && item.priceChangePercent < 0;
+    const trendColor = isGain ? '#2E7D32' : isLoss ? '#D32F2F' : '#757575';
+    
+    return (
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() =>
+          navigation.navigate('CommodityDetail', {
+            commodity: item.commodity,
+            prices: rawPrices,
+          })
+        }
+      >
+        <View style={styles.cardTop}>
+          <View>
+            <Text style={styles.commodityName}>{item.commodity}</Text>
+            <Text style={styles.varietyCount}>
+              {t('marketIntel.varietiesAndMandisCount', { varieties: item.varietyCount, mandis: item.mandiCount })}
+            </Text>
+          </View>
+          <View style={styles.priceContainer}>
+            <Text style={styles.priceVal}>₹{item.avgModalPrice}</Text>
+            <Text style={styles.priceUnit}>{t('marketIntel.perQuintal')}</Text>
+          </View>
+        </View>
+
+        <View style={styles.cardBottom}>
+          <View style={styles.sparklineContainer}>
+            {item.sparklineData ? (
+              <Sparkline data={item.sparklineData} strokeColor={trendColor} />
+            ) : (
+              <View style={{ width: 80, height: 16, backgroundColor: '#E0E0E0', borderRadius: 4 }} />
+            )}
+          </View>
+          
+          <View style={[styles.trendBadge, { backgroundColor: trendColor + '10' }]}>
+            {isGain ? (
+              <TrendingUp size={14} color={trendColor} style={styles.trendIcon} />
+            ) : isLoss ? (
+              <TrendingDown size={14} color={trendColor} style={styles.trendIcon} />
+            ) : null}
+            <Text style={[styles.trendText, { color: trendColor }]}>
+              {item.priceChangePercent !== null && item.priceChangePercent !== undefined
+                ? `${isGain ? '+' : ''}${item.priceChangePercent}%`
+                : 'N/A'}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };  const renderFilterSection = (
+    title: string,
+    options: string[],
+    selected: string,
+    onSelect: (val: string) => void
+  ) => {
+    return (
+      <View style={styles.filterSection}>
+        <Text style={styles.filterSectionTitle}>{title}</Text>
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false} 
+          contentContainerStyle={styles.chipScroll}
+        >
+          {options.map((opt) => (
+            <TouchableOpacity
+              key={opt}
+              style={[
+                styles.filterChip,
+                selected === opt && styles.selectedFilterChip,
+              ]}
+              onPress={() => onSelect(opt)}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  selected === opt && styles.selectedFilterChipText,
+                ]}
+              >
+                {opt === 'All' ? t('common.all') : opt}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      
+      {/* Header bar */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+            <ArrowLeft size={22} color={Colors.text.primary} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>{t('marketIntel.title')}</Text>
+        </View>
+        
+        <View style={styles.headerRight}>
+          <TouchableOpacity onPress={() => navigation.navigate('PriceAlerts')} style={styles.iconBtn}>
+            <Bell size={20} color={Colors.text.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('MandiMapView')} style={styles.iconBtn}>
+            <MapPin size={20} color={Colors.text.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('MarketApiConfig')} style={styles.iconBtn}>
+            <Settings size={20} color={Colors.text.primary} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[Colors.primary]} />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Source Status Badge */}
+        <View style={[
+          styles.sourceBadge,
+          dataSource === 'live' && styles.liveBadge,
+          dataSource === 'cached' && styles.cachedBadge,
+          dataSource === 'mock' && styles.mockBadge
+        ]}>
+          <Info size={14} color={
+            dataSource === 'live' ? '#2E7D32' : dataSource === 'cached' ? '#0288D1' : '#D32F2F'
+          } style={{ marginRight: 6 }} />
+          <Text style={[
+            styles.sourceBadgeText,
+            dataSource === 'live' && styles.liveBadgeText,
+            dataSource === 'cached' && styles.cachedBadgeText,
+            dataSource === 'mock' && styles.mockBadgeText
+          ]}>
+            {dataSource === 'live' 
+              ? t('marketIntel.liveGovData', 'Live Government Data') 
+              : dataSource === 'cached' 
+                ? t('marketIntel.cachedData', 'Cached Data') 
+                : t('marketIntel.offlineDemoData', 'Offline Demo Data')}
+          </Text>
+        </View>
+
+        {/* Today Summary Card */}
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>{t('marketIntel.todaySummary')}</Text>
+          <View style={styles.summaryGrid}>
+            <View style={styles.summaryItem}>
+              <Store size={20} color="#FFFFFF" style={styles.summaryIcon} />
+              <View>
+                <Text style={styles.summaryLabel}>{t('marketIntel.marketsCovered')}</Text>
+                <Text style={styles.summaryValue}>{summaryMetrics.mandis}</Text>
+              </View>
+            </View>
+
+            <View style={styles.summaryItem}>
+              <Layers size={20} color="#FFFFFF" style={styles.summaryIcon} />
+              <View>
+                <Text style={styles.summaryLabel}>{t('marketIntel.totalCommodities')}</Text>
+                <Text style={styles.summaryValue}>{summaryMetrics.commodities}</Text>
+              </View>
+            </View>
+          </View>
+          
+          <View style={styles.summaryFooter}>
+            <RefreshCw size={11} color="#E0E0E0" />
+            <Text style={styles.summaryFooterText}>
+              {t('marketIntel.lastUpdated')}: {summaryMetrics.lastUpdated}
+            </Text>
+          </View>
+        </View>
+
+        {/* Search & Filter Section */}
+        <View style={styles.searchSection}>
+          <View style={styles.searchBarContainer}>
+            <View style={styles.searchBar}>
+              <Search size={18} color={Colors.text.secondary} style={styles.searchIcon} />
+              <TextInput
+                placeholder={t('marketIntel.searchPlaceholder')}
+                placeholderTextColor={Colors.text.secondary}
+                style={styles.searchInput}
+                value={searchQuery}
+                onChangeText={(txt) => {
+                  setSearchQuery(txt);
+                  setShowSearchSuggestions(txt.length > 0);
+                }}
+                onFocus={() => setShowSearchSuggestions(searchQuery.length > 0)}
+              />
+              {searchQuery ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSearchQuery('');
+                    setShowSearchSuggestions(false);
+                  }}
+                  style={styles.searchClearBtn}
+                >
+                  <X size={16} color={Colors.text.secondary} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <TouchableOpacity
+              style={styles.filterBtn}
+              onPress={() => setShowFilterModal(true)}
+            >
+              <SlidersHorizontal size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Autocomplete suggestions */}
+          {showSearchSuggestions && searchSuggestions.length > 0 && (
+            <View style={styles.suggestionsContainer}>
+              {searchSuggestions.map((item, idx) => (
+                <TouchableOpacity
+                  key={`sug-${idx}`}
+                  style={styles.suggestionRow}
+                  onPress={() => {
+                    setSearchQuery(item);
+                    setShowSearchSuggestions(false);
+                  }}
+                >
+                  <Search size={13} color={Colors.text.secondary} style={{ marginRight: 10 }} />
+                  <Text style={styles.suggestionText}>{item}</Text>
+                  <ChevronRight size={14} color={Colors.border} style={{ marginLeft: 'auto' }} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Commodity Prices Grid */}
+        <View style={styles.listSection}>
+          <Text style={styles.sectionTitle}>
+            {t('marketIntel.commodityPrices', { count: filteredAndSortedStats.length })}
+          </Text>
+
+          {loading ? (
+            renderSkeleton()
+          ) : filteredAndSortedStats.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Info size={36} color={Colors.text.secondary} />
+              <Text style={styles.emptyText}>{t('marketIntel.noCommoditiesMatch')}</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={filteredAndSortedStats}
+              keyExtractor={(item) => item.commodity}
+              renderItem={renderCommodityItem}
+              scrollEnabled={false}
+            />
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Filter / Sort Modal */}
+      <Modal
+        visible={showFilterModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowFilterModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('marketIntel.filtersAndSorting')}</Text>
+              <TouchableOpacity onPress={() => setShowFilterModal(false)} style={styles.modalCloseBtn}>
+                <X size={20} color={Colors.text.primary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.modalScroll}>
+              {/* Sort Section */}
+              <Text style={styles.modalSubtitle}>{t('marketIntel.sortBy')}</Text>
+              <View style={styles.sortGrid}>
+                {[
+                  { key: 'gainer', label: t('marketIntel.topGainers') },
+                  { key: 'loser', label: t('marketIntel.topLosers') },
+                  { key: 'name_asc', label: t('marketIntel.nameAsc') },
+                  { key: 'name_desc', label: t('marketIntel.nameDesc') },
+                  { key: 'price_desc', label: t('marketIntel.priceDesc') },
+                  { key: 'price_asc', label: t('marketIntel.priceAsc') },
+                ].map((opt) => (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.sortOption,
+                      sortOption === opt.key && styles.selectedOption,
+                    ]}
+                    onPress={() => setSortOption(opt.key)}
+                  >
+                    <Text
+                      style={[
+                        styles.sortOptionText,
+                        sortOption === opt.key && styles.selectedOptionText,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Dynamic Filter Sections */}
+              {renderFilterSection(t('marketIntel.filterByState'), uniqueStates, selectedStateFilter, handleStateChange)}
+              {renderFilterSection(t('marketIntel.filterByDistrict'), uniqueDistricts, selectedDistrictFilter, handleDistrictChange)}
+              {renderFilterSection(t('marketIntel.filterByMarket'), uniqueMarkets, selectedMarketFilter, handleMarketChange)}
+              {renderFilterSection(t('marketIntel.filterByCommodity'), uniqueCommodities, selectedCommodityFilter, handleCommodityChange)}
+              {renderFilterSection(t('marketIntel.filterByVariety'), uniqueVarieties, selectedVarietyFilter, setSelectedVarietyFilter)}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.modalApplyBtn}
+              onPress={() => setShowFilterModal(false)}
+            >
+              <Text style={styles.modalApplyBtnText}>{t('common.apply')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F7F9FA',
+  },
+  header: {
+    height: 56,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderColor: '#EEEEEE',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginLeft: 12,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconBtn: {
+    padding: 8,
+    borderRadius: 8,
+    marginLeft: 4,
+  },
+  scrollContent: {
+    padding: 16,
+  },
+  summaryCard: {
+    backgroundColor: Colors.primary,
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  summaryTitle: {
+    color: '#E2F1E5',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 14,
+  },
+  summaryGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  summaryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '48%',
+  },
+  summaryIcon: {
+    marginRight: 10,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    padding: 6,
+    borderRadius: 8,
+  },
+  summaryLabel: {
+    color: '#D2ECE3',
+    fontSize: 10,
+  },
+  summaryValue: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  summaryFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  summaryFooterText: {
+    color: '#E0E0E0',
+    fontSize: 11,
+    marginLeft: 6,
+  },
+  searchSection: {
+    marginBottom: 16,
+    zIndex: 10,
+  },
+  searchBarContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchBar: {
+    flex: 1,
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: Colors.text.primary,
+    paddingVertical: 8,
+  },
+  searchClearBtn: {
+    padding: 4,
+  },
+  filterBtn: {
+    width: 48,
+    height: 48,
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    marginLeft: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  suggestionsContainer: {
+    position: 'absolute',
+    top: 52,
+    left: 0,
+    right: 56,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 4,
+    zIndex: 99,
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  suggestionText: {
+    fontSize: 14,
+    color: Colors.text.primary,
+  },
+  listSection: {
+    marginTop: 8,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 12,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  commodityName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  varietyCount: {
+    fontSize: 11,
+    color: Colors.text.secondary,
+    marginTop: 2,
+  },
+  priceContainer: {
+    alignItems: 'flex-end',
+  },
+  priceVal: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  priceUnit: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+  },
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderColor: '#F8F8F8',
+  },
+  sparklineContainer: {
+    width: 90,
+  },
+  trendBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  trendIcon: {
+    marginRight: 4,
+  },
+  trendText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+  },
+  emptyText: {
+    marginTop: 12,
+    color: Colors.text.secondary,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '75%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderColor: '#EEEEEE',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  modalCloseBtn: {
+    padding: 4,
+  },
+  modalScroll: {
+    paddingVertical: 14,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 10,
+  },
+  sortGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -4,
+  },
+  sortOption: {
+    backgroundColor: '#F5F7F8',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    margin: 4,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+  },
+  selectedOption: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  sortOptionText: {
+    fontSize: 12,
+    color: Colors.text.primary,
+  },
+  selectedOptionText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  modalApplyBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    height: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  modalApplyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  // Skeleton styles
+  skeletonList: {
+    marginTop: 4,
+  },
+  skeletonCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  skeletonTextLarge: {
+    width: '40%',
+    height: 18,
+    backgroundColor: '#EAEAEA',
+    borderRadius: 4,
+  },
+  skeletonTextMedium: {
+    width: '25%',
+    height: 18,
+    backgroundColor: '#EAEAEA',
+    borderRadius: 4,
+  },
+  skeletonTextSmall: {
+    width: '20%',
+    height: 12,
+    backgroundColor: '#F0F0F0',
+    borderRadius: 4,
+  },
+  skeletonSparkline: {
+    width: 80,
+    height: 24,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 4,
+  },
+  demoDataBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFEBEE',
+    borderWidth: 1,
+    borderColor: '#FFCDD2',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  demoDataBadgeText: {
+    color: '#D32F2F',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  sourceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderWidth: 1,
+  },
+  liveBadge: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#C8E6C9',
+  },
+  liveBadgeText: {
+    color: '#2E7D32',
+  },
+  cachedBadge: {
+    backgroundColor: '#E1F5FE',
+    borderColor: '#B3E5FC',
+  },
+  cachedBadgeText: {
+    color: '#0288D1',
+  },
+  mockBadge: {
+    backgroundColor: '#FFEBEE',
+    borderColor: '#FFCDD2',
+  },
+  mockBadgeText: {
+    color: '#D32F2F',
+  },
+  sourceBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  filterSection: {
+    marginTop: 18,
+  },
+  filterSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 8,
+  },
+  chipScroll: {
+    paddingVertical: 4,
+  },
+  filterChip: {
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  selectedFilterChip: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  filterChipText: {
+    color: Colors.text.primary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  selectedFilterChipText: {
+    color: '#FFFFFF',
+  },
+});
+
+export default MarketIntelligenceDashboard;

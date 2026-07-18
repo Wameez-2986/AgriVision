@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import './i18n'; // Import i18n before everything else
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -6,7 +6,7 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Colors } from './constants/theme';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { Home, ShoppingBag, Users, User, Newspaper } from 'lucide-react-native';
+import { Home, ShoppingBag, Users, User, Newspaper, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
 // Screens
@@ -43,6 +43,7 @@ import { ProfileScreen } from './screens/farmer/ProfileScreen';
 import { BuyerProductsScreen } from './screens/buyer/BuyerProductsScreen';
 import { FarmersListScreen } from './screens/buyer/FarmersListScreen';
 import { FarmerDetailScreen } from './screens/buyer/FarmerDetailScreen';
+import { MapScreen } from './screens/buyer/MapScreen';
 
 // Missing Farmer Screens
 import { DiseaseDetectionScreen } from './screens/farmer/DiseaseDetectionScreen';
@@ -54,6 +55,17 @@ import { SubsidiesScreen } from './screens/farmer/SubsidiesScreen';
 import { SubsidyDetailScreen } from './screens/farmer/SubsidyDetailScreen';
 import { PrivacyPolicyScreen } from './screens/legal/PrivacyPolicyScreen';
 import { TermsOfUseScreen } from './screens/legal/TermsOfUseScreen';
+
+// Market Intelligence Feature Screens
+import { MarketIntelligenceDashboard } from './screens/farmer/MarketIntelligenceDashboard';
+import { CommodityDetailScreen } from './screens/farmer/CommodityDetailScreen';
+import { PriceAlertsScreen } from './screens/farmer/PriceAlertsScreen';
+import { MandiMapViewScreen } from './screens/farmer/MandiMapViewScreen';
+import { MarketApiConfigScreen } from './screens/farmer/MarketApiConfigScreen';
+import {
+  setupForegroundNotificationHandler,
+  setupNotificationResponseHandler,
+} from './services/notificationService';
 
 const Stack = createNativeStackNavigator();
 const Tab = createMaterialTopTabNavigator();
@@ -133,6 +145,14 @@ const BuyerTabs = () => {
         }} 
       />
       <Tab.Screen 
+        name="Map" 
+        component={MapScreen} 
+        options={{ 
+          tabBarLabel: 'Map',
+          tabBarIcon: ({ color }: any) => <MapPin size={22} color={color} />
+        }} 
+      />
+      <Tab.Screen 
         name="Profile" 
         component={ProfileScreen} 
         options={{ 
@@ -188,6 +208,12 @@ const RootNavigator = () => {
               <Stack.Screen name="SubsidiesScreen" component={SubsidiesScreen} />
               <Stack.Screen name="SubsidyDetail" component={SubsidyDetailScreen} />
               <Stack.Screen name="SubsidyDetailScreen" component={SubsidyDetailScreen} />
+              
+              <Stack.Screen name="MarketIntelligence" component={MarketIntelligenceDashboard} />
+              <Stack.Screen name="CommodityDetail" component={CommodityDetailScreen} />
+              <Stack.Screen name="PriceAlerts" component={PriceAlertsScreen} />
+              <Stack.Screen name="MandiMapView" component={MandiMapViewScreen} />
+              <Stack.Screen name="MarketApiConfig" component={MarketApiConfigScreen} />
             </>
           )}
         </>
@@ -198,18 +224,69 @@ const RootNavigator = () => {
   );
 };
 
+import * as Notifications from 'expo-notifications';
+
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
 
 if (!publishableKey) {
   throw new Error('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not defined in your environment variables.');
 }
 
+// Helper to defer and handle launch notifications alongside regular notifications
+const NotificationSetup = ({ navigationRef }: { navigationRef: any }) => {
+  const { user, token } = useAuth();
+
+  useEffect(() => {
+    // Show notifications as banners when app is in the foreground
+    setupForegroundNotificationHandler();
+
+    // Navigate to the correct screen when user taps a notification
+    const responseSub = setupNotificationResponseHandler(navigationRef.current);
+
+    let isCancelled = false;
+    const checkLaunchNotification = async () => {
+      // Defer until navigation is ready and auth state shows buyer routes are mounted
+      while (!navigationRef.current?.isReady() || !token || user?.role !== 'buyer') {
+        if (isCancelled) return;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+
+      if (isCancelled) return;
+
+      const lastResponse = await Notifications.getLastNotificationResponseAsync();
+      if (lastResponse) {
+        console.log('[Debug] Processing launch notification response:', lastResponse);
+        const screen = lastResponse.notification.request.content.data?.screen;
+        if (screen === 'Products' && navigationRef.current) {
+          try {
+            navigationRef.current.navigate('BuyerTabs', { screen: 'Products' });
+          } catch (err) {
+            console.warn('Launch notification navigation failed:', err);
+          }
+        }
+      }
+    };
+
+    checkLaunchNotification();
+
+    return () => {
+      isCancelled = true;
+      responseSub.remove();
+    };
+  }, [user, token]);
+
+  return null;
+};
+
 export default function App() {
+  const navigationRef = useRef<any>(null);
+
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <NavigationContainer>
+          <NavigationContainer ref={navigationRef}>
+            <NotificationSetup navigationRef={navigationRef} />
             <RootNavigator />
           </NavigationContainer>
         </AuthProvider>

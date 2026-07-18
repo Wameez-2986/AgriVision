@@ -7,6 +7,30 @@ import { newsService } from './newsService';
 // Simulate network delay
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+// ─────────────────────────────────────────────
+// Nominatim geocoding (OpenStreetMap, free, no API key)
+// User-Agent required by Nominatim usage policy
+// ─────────────────────────────────────────────
+const geocodeAddress = async (
+  district: string,
+  state: string
+): Promise<{ lat: number; lng: number } | null> => {
+  try {
+    const q = encodeURIComponent(`${district}, ${state}, India`);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
+      { headers: { 'User-Agent': 'KisanSeva/1.0 (com.kisanseva.app)' } }
+    );
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+  } catch (e) {
+    console.warn('Geocoding failed (non-blocking):', e);
+  }
+  return null;
+};
+
 export const api = {
   getKyc: async (userId: string): Promise<Partial<KYCFormData> | null> => {
     console.log(`GET /api/kyc?userId=${userId} (Supabase)`);
@@ -90,6 +114,30 @@ export const api = {
       if (kycErr) {
         throw new Error('Failed to save KYC: ' + kycErr.message);
       }
+
+      // 4. Geocode farmer's address and store coordinates (non-blocking)
+      geocodeAddress(data.district, data.state)
+        .then(async (coords) => {
+          if (!coords) {
+            console.warn(`Geocoding returned no coordinates for ${data.district}, ${data.state}`);
+            return;
+          }
+          const { error: updateErr } = await supabase
+            .from('farmer_kyc')
+            .update({ latitude: coords.lat, longitude: coords.lng })
+            .eq('userId', data.userId)
+            .eq('district', data.district)
+            .eq('state', data.state);
+          
+          if (updateErr) {
+            console.error('Supabase coordinates update failed:', updateErr.message);
+          } else {
+            console.log(`Geocoded ${data.district}, ${data.state} → ${coords.lat}, ${coords.lng}`);
+          }
+        })
+        .catch((err) => {
+          console.error('Non-blocking geocoding flow failed:', err);
+        });
 
       // Sync local credentials to avoid double-KYC screen popups
       await SecureStore.setItemAsync(`kyc_completed_${data.userId}`, 'true');
@@ -658,7 +706,9 @@ export const api = {
         dateOfBirth: k.dateOfBirth,
         houseNo: k.houseOrVillage,
         gramPanchayat: k.gramPanchayat,
-        pinCode: k.pinCode
+        pinCode: k.pinCode,
+        latitude: k.latitude ?? null,
+        longitude: k.longitude ?? null,
       }));
     } catch (e) {
       console.error('Error fetching farmers list:', e);

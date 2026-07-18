@@ -15,6 +15,7 @@ const DASHBOARD_MENU = [
   { id: '4', titleKey: 'dashboard.agriNews', icon: 'newspaper-outline', screen: 'News' },
   { id: '5', titleKey: 'dashboard.diseaseDetection', icon: 'scan-outline', screen: 'DiseaseDetection' },
   { id: '6', titleKey: 'dashboard.myProducts', icon: 'cube-outline', screen: 'MyProducts' },
+  { id: '7', titleKey: 'dashboard.marketIntelligence', icon: 'trending-up-outline', screen: 'MarketIntelligence' },
 ];
 
 export const DashboardScreen = ({ navigation }: any) => {
