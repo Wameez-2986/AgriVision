@@ -55,10 +55,11 @@ export const aiInsightService = {
     }
 
     if (!apiKey || apiKey.length < 15 || apiKey.includes('PLACEHOLDER')) {
-      console.log('Gemini API key is not configured or placeholder. Using data-driven template analyzer.');
-      const localInsights = this.generateLocalInsights(commodity, cropRecords);
-      await this.cacheInsights(cacheKey, localInsights);
-      return localInsights;
+      console.log('Gemini API key is not configured or placeholder.');
+      return [
+        'Gemini API key is required to generate AI Market Insights.',
+        'Please configure your Gemini API key in Market API Settings.'
+      ];
     }
 
     try {
@@ -120,13 +121,13 @@ export const aiInsightService = {
         }
       }
     } catch (err) {
-      console.warn('Gemini API request failed or timed out. Falling back to template analyzer:', err);
+      console.warn('Gemini API request failed or timed out:', err);
     }
 
-    // Ultimate fallback if fetch fails
-    const localInsights = this.generateLocalInsights(commodity, cropRecords);
-    await this.cacheInsights(cacheKey, localInsights);
-    return localInsights;
+    return [
+      'Unable to reach Gemini AI API for live market analysis.',
+      'Please verify your Gemini API key and network connection.'
+    ];
   },
 
   async cacheInsights(key: string, insights: string[]) {
@@ -141,27 +142,5 @@ export const aiInsightService = {
     } catch (e) {
       console.warn('Failed to save insights cache:', e);
     }
-  },
-
-  // Generates data-driven local insights by calculating statistics on the active price records
-  generateLocalInsights(commodity: string, cropRecords: PriceRecord[]): string[] {
-    const sorted = [...cropRecords].sort((a, b) => b.modalPrice - a.modalPrice);
-    const highest = sorted[0];
-    const lowest = sorted[sorted.length - 1];
-    
-    const avgPrice = Math.round(
-      cropRecords.reduce((sum, r) => sum + r.modalPrice, 0) / cropRecords.length
-    );
-
-    const priceDiff = highest.modalPrice - lowest.modalPrice;
-
-    const insights = [
-      `Price Range: Modal prices range from ₹${lowest.modalPrice}/quintal at ${lowest.market} Mandi to ₹${highest.modalPrice}/quintal at ${highest.market} Mandi.`,
-      `Optimal Market: Selling at ${highest.market} Mandi yields a premium of ₹${priceDiff} per quintal over the lowest market.`,
-      `Average Standard: The district average price is ₹${avgPrice}/quintal. Consider holding your crop if offered lower than this standard.`,
-      `Logistics Suggestion: If transport expenses to ${highest.market} are under ₹${Math.round(priceDiff * 0.75)}/quintal, it remains highly profitable.`
-    ];
-
-    return insights;
   }
 };

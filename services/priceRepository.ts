@@ -60,19 +60,13 @@ export const priceRepository = {
         const freshPrices = await marketService.fetchMarketPrices(config);
         
         if (freshPrices && freshPrices.length > 0) {
-          const isMock = freshPrices.some(p => p.isMock);
-
-          if (!isMock) {
-            await cacheRepository.savePrices(freshPrices);
-            await cacheRepository.setLastUpdated(Date.now().toString());
-            
-            // Trigger price alert checking
-            this.checkPriceAlerts(freshPrices).catch((err) =>
-              console.warn('Alert verification failed:', err)
-            );
-          } else {
-            console.log('[Debug] Mock data received in refreshPrices. Skipping persistent cache update and alert evaluation.');
-          }
+          await cacheRepository.savePrices(freshPrices);
+          await cacheRepository.setLastUpdated(Date.now().toString());
+          
+          // Trigger price alert checking
+          this.checkPriceAlerts(freshPrices).catch((err) =>
+            console.warn('Alert verification failed:', err)
+          );
 
           return freshPrices.map(r => ({ ...r, isFromCache: false }));
         }

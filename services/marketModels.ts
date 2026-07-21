@@ -59,5 +59,6 @@ export interface GeocodeCache {
     lat: number;
     lng: number;
     timestamp: number;
+    failed?: boolean; // true if geocoding failed — prevents re-querying on next session
   };
 }

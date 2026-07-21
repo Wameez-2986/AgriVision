@@ -70,55 +70,6 @@ export const chartService = {
       }
     }
 
-    const history: (PriceHistoryItem & { isSimulated?: boolean })[] = [];
-    const today = new Date();
-
-    // Deterministic seed based on commodity and variety so the chart doesn't reload randomly
-    const str = `${commodity}_${variety}`;
-    let seed = 0;
-    for (let i = 0; i < str.length; i++) {
-      seed += str.charCodeAt(i);
-    }
-
-    const nextRandom = (): number => {
-      const x = Math.sin(seed++) * 10000;
-      return x - Math.floor(x);
-    };
-
-    let modalWalk = currentModal;
-
-    for (let i = 0; i < days; i++) {
-      const date = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
-      const dayLabel = date.toLocaleDateString('en-US', {
-        day: '2-digit',
-        month: 'short',
-      });
-
-      // Price drifts by up to 2.5% per step
-      const stepChange = (nextRandom() - 0.49) * 0.02 * currentModal;
-      modalWalk = Math.round(modalWalk - stepChange);
-
-      // Bound within +/- 20% of current modal price
-      const lowerLimit = Math.round(currentModal * 0.75);
-      const upperLimit = Math.round(currentModal * 1.25);
-      if (modalWalk < lowerLimit) modalWalk = lowerLimit;
-      if (modalWalk > upperLimit) modalWalk = upperLimit;
-
-      // Calculate min and max with reasonable spreads
-      const spreadMultiplier = 0.08 + nextRandom() * 0.08; // 8% - 16% spread
-      const minPrice = Math.round(modalWalk * (1 - spreadMultiplier / 2));
-      const maxPrice = Math.round(modalWalk * (1 + spreadMultiplier / 2));
-
-      history.push({
-        date: dayLabel,
-        minPrice,
-        maxPrice,
-        modalPrice: modalWalk,
-        isSimulated: true
-      });
-    }
-
-    // Return chronological order
-    return history.reverse();
+    return [];
   }
 };

@@ -6,253 +6,26 @@ const DEFAULT_AGMARKNET_BASE_URL = 'https://api.data.gov.in/resource';
 const DEFAULT_DAILY_RESOURCE = '9ef84a2f-2a54-4608-a471-2ed225f90d74';
 const DEFAULT_VARIETY_RESOURCE = '10a5d401-447a-471a-a035-77987e02584b';
 
-// Rich fallback dataset of standard Mandis in Chhattisgarh and nearby regions
-const MOCK_MANDI_DATA: PriceRecord[] = [
-  // Tomatoes in Raipur
-  {
-    id: 'cg_raipur_raipur_tomato_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Tomato',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 1600,
-    maxPrice: 2200,
-    modalPrice: 1900,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  {
-    id: 'cg_raipur_raipur_tomato_hybrid_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Tomato',
-    variety: 'Hybrid',
-    arrivalDate: '17/07/2026',
-    minPrice: 2000,
-    maxPrice: 2800,
-    modalPrice: 2400,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  // Tomatoes in Durg (near Raipur)
-  {
-    id: 'cg_durg_durg_tomato_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Durg',
-    market: 'Durg',
-    commodity: 'Tomato',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 1500,
-    maxPrice: 2100,
-    modalPrice: 1800,
-    latitude: 21.1904,
-    longitude: 81.2849,
-  },
-  // Potatoes in Raipur
-  {
-    id: 'cg_raipur_raipur_potato_jyoti_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Potato',
-    variety: 'Jyoti',
-    arrivalDate: '17/07/2026',
-    minPrice: 1200,
-    maxPrice: 1600,
-    modalPrice: 1400,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  {
-    id: 'cg_raipur_raipur_potato_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Potato',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 1000,
-    maxPrice: 1400,
-    modalPrice: 1200,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  // Potatoes in Dhamtari
-  {
-    id: 'cg_dhamtari_dhamtari_potato_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Dhamtari',
-    market: 'Dhamtari',
-    commodity: 'Potato',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 900,
-    maxPrice: 1300,
-    modalPrice: 1100,
-    latitude: 20.7070,
-    longitude: 81.5498,
-  },
-  // Onions in Raipur
-  {
-    id: 'cg_raipur_raipur_onion_nasik_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Onion',
-    variety: 'Nasik',
-    arrivalDate: '17/07/2026',
-    minPrice: 2200,
-    maxPrice: 3000,
-    modalPrice: 2600,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  {
-    id: 'cg_raipur_raipur_onion_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Onion',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 1800,
-    maxPrice: 2400,
-    modalPrice: 2100,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  // Onions in Bilaspur
-  {
-    id: 'cg_bilaspur_bilaspur_onion_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Bilaspur',
-    market: 'Bilaspur',
-    commodity: 'Onion',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 1700,
-    maxPrice: 2300,
-    modalPrice: 2000,
-    latitude: 22.0790,
-    longitude: 82.1391,
-  },
-  // Rice in Raipur
-  {
-    id: 'cg_raipur_raipur_rice_fine_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Rice',
-    variety: 'Fine',
-    arrivalDate: '17/07/2026',
-    minPrice: 3200,
-    maxPrice: 4000,
-    modalPrice: 3600,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  {
-    id: 'cg_raipur_raipur_rice_common_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Rice',
-    variety: 'Common',
-    arrivalDate: '17/07/2026',
-    minPrice: 2400,
-    maxPrice: 3000,
-    modalPrice: 2700,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  // Rice in Mahasamund
-  {
-    id: 'cg_mahasamund_mahasamund_rice_common_17072026',
-    state: 'Chhattisgarh',
-    district: 'Mahasamund',
-    market: 'Mahasamund',
-    commodity: 'Rice',
-    variety: 'Common',
-    arrivalDate: '17/07/2026',
-    minPrice: 2300,
-    maxPrice: 2900,
-    modalPrice: 2600,
-    latitude: 21.0967,
-    longitude: 82.0223,
-  },
-  // Wheat in Raipur
-  {
-    id: 'cg_raipur_raipur_wheat_sharbati_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Wheat',
-    variety: 'Sharbati',
-    arrivalDate: '17/07/2026',
-    minPrice: 2600,
-    maxPrice: 3200,
-    modalPrice: 2900,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  {
-    id: 'cg_raipur_raipur_wheat_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Wheat',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 2100,
-    maxPrice: 2500,
-    modalPrice: 2300,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  },
-  // Wheat in Bilaspur
-  {
-    id: 'cg_bilaspur_bilaspur_wheat_local_17072026',
-    state: 'Chhattisgarh',
-    district: 'Bilaspur',
-    market: 'Bilaspur',
-    commodity: 'Wheat',
-    variety: 'Local',
-    arrivalDate: '17/07/2026',
-    minPrice: 2000,
-    maxPrice: 2450,
-    modalPrice: 2250,
-    latitude: 22.0790,
-    longitude: 82.1391,
-  },
-  // Chickpeas (Chana) in Raipur
-  {
-    id: 'cg_raipur_raipur_chana_deshi_17072026',
-    state: 'Chhattisgarh',
-    district: 'Raipur',
-    market: 'Raipur',
-    commodity: 'Chana',
-    variety: 'Deshi',
-    arrivalDate: '17/07/2026',
-    minPrice: 4800,
-    maxPrice: 5600,
-    modalPrice: 5200,
-    latitude: 21.2514,
-    longitude: 81.6296,
-  }
-];
+
 
 export const marketService = {
   // Geocode address via OSM Nominatim with a static fallback for Raipur region
+  // Failed lookups are cached for 24h to prevent hammering the API on every restart.
   async geocodeMandi(state: string, district: string, market: string): Promise<{ lat: number; lng: number } | null> {
+    const FAILURE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
     const cache = await cacheRepository.getGeocodeCache();
     const key = `${state}_${district}_${market}`.toLowerCase().trim().replace(/\s+/g, '_');
-    
+
     if (cache[key]) {
-      return { lat: cache[key].lat, lng: cache[key].lng };
+      // Skip re-querying recently failed locations
+      if (cache[key].failed && Date.now() - cache[key].timestamp < FAILURE_TTL_MS) {
+        return null;
+      }
+      // Return valid cached coords
+      if (!cache[key].failed) {
+        return { lat: cache[key].lat, lng: cache[key].lng };
+      }
     }
 
     try {
@@ -261,6 +34,16 @@ export const marketService = {
         `https://nominatim.openstreetmap.org/search?q=${query}&format=json&limit=1`,
         { headers: { 'User-Agent': 'KisanSeva/1.0 (com.kisanseva.app)' } }
       );
+
+      // Guard against HTML error pages (rate-limit / ToS block) before calling .json()
+      const contentType = response.headers.get('Content-Type') ?? '';
+      if (!contentType.includes('application/json') && !contentType.includes('text/json')) {
+        console.warn(`Nominatim returned non-JSON for "${market}, ${district}" (status ${response.status}). Caching failure.`);
+        cache[key] = { lat: 0, lng: 0, timestamp: Date.now(), failed: true };
+        await cacheRepository.saveGeocodeCache(cache);
+        return null;
+      }
+
       const data = await response.json();
       if (Array.isArray(data) && data.length > 0) {
         const coords = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
@@ -271,6 +54,10 @@ export const marketService = {
     } catch (e) {
       console.warn(`OSM Nominatim geocoding failed for ${market}, ${district}:`, e);
     }
+
+    // Cache the failure so we don't retry this location for 24 hours
+    cache[key] = { lat: 0, lng: 0, timestamp: Date.now(), failed: true };
+    await cacheRepository.saveGeocodeCache(cache);
 
     // Static coordinates map for popular cities in Chhattisgarh
     const staticMap: { [key: string]: { lat: number; lng: number } } = {
@@ -432,8 +219,8 @@ export const marketService = {
     const apiKey = config?.apiKey || configData.mandiKey;
 
     if (!apiKey) {
-      console.log('[Debug] Mock Dataset: Active (API key is missing).');
-      return this.addCoordinatesToMockData();
+      console.log('[Debug] API key is missing or unconfigured. Returning empty records list.');
+      return [];
     }
 
     try {
@@ -479,8 +266,8 @@ export const marketService = {
       console.log(`[Debug] Merged total of ${mergedList.length} unique market price records.`);
 
       if (mergedList.length === 0) {
-        console.log('[Debug] Mock Dataset: Active (Both datasets returned zero records).');
-        return this.addCoordinatesToMockData();
+        console.log('[Debug] Both AGMARKNET datasets returned zero records.');
+        return [];
       }
 
       // Log list of unique states returned
@@ -492,49 +279,66 @@ export const marketService = {
 
       console.log('[Debug] Live API: Successfully fetched and merged data from AGMARKNET REST API.');
 
-      // Add coordinates to records asynchronously (non-blocking)
-      const listWithCoords = await Promise.all(
-        mergedList.map(async (record) => {
-          try {
-            const coords = await this.geocodeMandi(record.state, record.district, record.market);
-            return {
-              ...record,
-              latitude: coords?.lat || undefined,
-              longitude: coords?.lng || undefined,
-              source: 'api' as const,
-              isMock: false,
-            };
-          } catch (err) {
-            return {
-              ...record,
-              source: 'api' as const,
-              isMock: false,
-            };
-          }
-        })
-      );
+      // Return prices immediately — don't block on geocoding.
+      // Geocoding runs in the background and patches coords into the saved cache.
+      const listWithSource = mergedList.map((record) => ({
+        ...record,
+        source: 'api' as const,
+        isMock: false,
+      }));
 
-      return listWithCoords;
+      // Fire-and-forget: geocode unique locations in background, update cache when done.
+      this.geocodeAndPatchCache(listWithSource).catch(() => {});
+
+      return listWithSource;
     } catch (err) {
       console.error('[Debug] Error fetching/parsing market prices from AGMARKNET API:', err);
-      console.log('[Debug] Mock Dataset: Active (API endpoints returned errors or connection failed).');
-      return this.addCoordinatesToMockData();
+      return [];
     }
   },
 
-  async addCoordinatesToMockData(): Promise<PriceRecord[]> {
-    const list = [...MOCK_MANDI_DATA];
-    return Promise.all(
-      list.map(async (record) => {
-        const coords = await this.geocodeMandi(record.state, record.district, record.market);
-        return {
-          ...record,
-          latitude: coords?.lat || undefined,
-          longitude: coords?.lng || undefined,
-          source: 'mock' as const,
-          isMock: true,
-        };
-      })
-    );
+  // Runs entirely in the background after fetchMarketPrices returns.
+  // Geocodes unique market locations at 1 req/sec and patches coords into the price cache.
+  async geocodeAndPatchCache(prices: PriceRecord[]): Promise<void> {
+    // Collect unique (state, district, market) combos
+    const uniqueKeys = new Map<string, { state: string; district: string; market: string }>();
+    for (const record of prices) {
+      const key = `${record.state}_${record.district}_${record.market}`.toLowerCase().trim().replace(/\s+/g, '_');
+      if (!uniqueKeys.has(key)) {
+        uniqueKeys.set(key, { state: record.state, district: record.district, market: record.market });
+      }
+    }
+
+    const uniqueEntries = Array.from(uniqueKeys.entries());
+    console.log(`[Debug] Background geocoder: ${uniqueEntries.length} unique locations to resolve.`);
+
+    const coordsLookup = new Map<string, { lat: number; lng: number } | null>();
+    for (let i = 0; i < uniqueEntries.length; i++) {
+      const [key, { state, district, market }] = uniqueEntries[i];
+      try {
+        const coords = await this.geocodeMandi(state, district, market);
+        coordsLookup.set(key, coords);
+      } catch {
+        coordsLookup.set(key, null);
+      }
+      if (i < uniqueEntries.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 1100));
+      }
+    }
+
+    // Patch resolved coords back into the saved price cache
+    const { cacheRepository } = await import('./cacheRepository');
+    const cached = await cacheRepository.getPrices();
+    if (cached.length === 0) return;
+
+    const patched = cached.map((record) => {
+      const key = `${record.state}_${record.district}_${record.market}`.toLowerCase().trim().replace(/\s+/g, '_');
+      const coords = coordsLookup.get(key) ?? null;
+      if (!coords) return record;
+      return { ...record, latitude: coords.lat, longitude: coords.lng };
+    });
+
+    await cacheRepository.savePrices(patched);
+    console.log('[Debug] Background geocoder: coords patched into cache.');
   }
 };

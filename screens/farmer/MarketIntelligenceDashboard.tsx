@@ -9,7 +9,6 @@ import {
   Modal,
   ScrollView,
   RefreshControl,
-  ActivityIndicator,
   SafeAreaView,
   StatusBar
 } from 'react-native';
@@ -101,6 +100,26 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
       } else {
         setLastUpdatedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       }
+
+      // If the data came from cache (background refresh is running), poll once after
+      // a short delay to pick up fresh prices when the background refresh completes.
+      const isStale = data.some((p) => p.isFromCache);
+      if (isStale && !force) {
+        setTimeout(async () => {
+          try {
+            const freshTs = await cacheRepository.getLastUpdated();
+            if (freshTs && ts && freshTs !== ts) {
+              // Cache was updated in the background — reload from it
+              const freshData = await cacheRepository.getPrices();
+              if (freshData.length > 0) {
+                setRawPrices(freshData.map(r => ({ ...r, isFromCache: true })));
+                const timeStr = new Date(Number(freshTs)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                setLastUpdatedTime(timeStr);
+              }
+            }
+          } catch { /* silent */ }
+        }, 15000); // poll after 15s — enough time for the fast API fetch
+      }
     } catch (err) {
       console.warn('Failed to load prices in dashboard:', err);
     } finally {
@@ -114,69 +133,42 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
   }, []);
 
   // Determine data source badge type
-  const dataSource = useMemo<'live' | 'cached' | 'mock'>(() => {
-    if (rawPrices.some((p) => p.isMock)) return 'mock';
+  const dataSource = useMemo<'live' | 'cached'>(() => {
     if (rawPrices.some((p) => p.isFromCache)) return 'cached';
     return 'live';
   }, [rawPrices]);
 
-  // Dynamic filter collections populated from raw prices
+  // Precompute all filter options from raw data only — not re-run when active filter selections change.
+  // This prevents cascaded re-renders of 2000 records every time a chip is tapped inside the modal.
   const uniqueStates = useMemo(() => {
-    const states = new Set<string>();
-    rawPrices.forEach(p => {
-      if (p.state) states.add(p.state);
-    });
-    return ['All', ...Array.from(states).sort()];
+    const s = new Set<string>();
+    rawPrices.forEach(p => { if (p.state) s.add(p.state); });
+    return ['All', ...Array.from(s).sort()];
   }, [rawPrices]);
 
   const uniqueDistricts = useMemo(() => {
-    const districts = new Set<string>();
-    rawPrices.forEach(p => {
-      if (selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase()) {
-        if (p.district) districts.add(p.district);
-      }
-    });
-    return ['All', ...Array.from(districts).sort()];
-  }, [rawPrices, selectedStateFilter]);
+    const s = new Set<string>();
+    rawPrices.forEach(p => { if (p.district) s.add(p.district); });
+    return ['All', ...Array.from(s).sort()];
+  }, [rawPrices]);
 
   const uniqueMarkets = useMemo(() => {
-    const markets = new Set<string>();
-    rawPrices.forEach(p => {
-      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
-      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
-      if (matchState && matchDistrict) {
-        if (p.market) markets.add(p.market);
-      }
-    });
-    return ['All', ...Array.from(markets).sort()];
-  }, [rawPrices, selectedStateFilter, selectedDistrictFilter]);
+    const s = new Set<string>();
+    rawPrices.forEach(p => { if (p.market) s.add(p.market); });
+    return ['All', ...Array.from(s).sort()];
+  }, [rawPrices]);
 
   const uniqueCommodities = useMemo(() => {
-    const commodities = new Set<string>();
-    rawPrices.forEach(p => {
-      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
-      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
-      const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
-      if (matchState && matchDistrict && matchMarket) {
-        if (p.commodity) commodities.add(p.commodity);
-      }
-    });
-    return ['All', ...Array.from(commodities).sort()];
-  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter]);
+    const s = new Set<string>();
+    rawPrices.forEach(p => { if (p.commodity) s.add(p.commodity); });
+    return ['All', ...Array.from(s).sort()];
+  }, [rawPrices]);
 
   const uniqueVarieties = useMemo(() => {
-    const varieties = new Set<string>();
-    rawPrices.forEach(p => {
-      const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
-      const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
-      const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
-      const matchCommodity = selectedCommodityFilter === 'All' || p.commodity.toLowerCase() === selectedCommodityFilter.toLowerCase();
-      if (matchState && matchDistrict && matchMarket && matchCommodity) {
-        if (p.variety) varieties.add(p.variety);
-      }
-    });
-    return ['All', ...Array.from(varieties).sort()];
-  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter, selectedCommodityFilter]);
+    const s = new Set<string>();
+    rawPrices.forEach(p => { if (p.variety) s.add(p.variety); });
+    return ['All', ...Array.from(s).sort()];
+  }, [rawPrices]);
 
   // Apply dynamic multi-faceted filters and search query
   const filteredPrices = useMemo(() => {
@@ -417,28 +409,26 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
       >
         {/* Source Status Badge */}
-        <View style={[
-          styles.sourceBadge,
-          dataSource === 'live' && styles.liveBadge,
-          dataSource === 'cached' && styles.cachedBadge,
-          dataSource === 'mock' && styles.mockBadge
-        ]}>
-          <Info size={14} color={
-            dataSource === 'live' ? '#2E7D32' : dataSource === 'cached' ? '#0288D1' : '#D32F2F'
-          } style={{ marginRight: 6 }} />
-          <Text style={[
-            styles.sourceBadgeText,
-            dataSource === 'live' && styles.liveBadgeText,
-            dataSource === 'cached' && styles.cachedBadgeText,
-            dataSource === 'mock' && styles.mockBadgeText
+        {rawPrices.length > 0 && (
+          <View style={[
+            styles.sourceBadge,
+            dataSource === 'live' && styles.liveBadge,
+            dataSource === 'cached' && styles.cachedBadge,
           ]}>
-            {dataSource === 'live' 
-              ? t('marketIntel.liveGovData', 'Live Government Data') 
-              : dataSource === 'cached' 
-                ? t('marketIntel.cachedData', 'Cached Data') 
-                : t('marketIntel.offlineDemoData', 'Offline Demo Data')}
-          </Text>
-        </View>
+            <Info size={14} color={
+              dataSource === 'live' ? '#2E7D32' : '#0288D1'
+            } style={{ marginRight: 6 }} />
+            <Text style={[
+              styles.sourceBadgeText,
+              dataSource === 'live' && styles.liveBadgeText,
+              dataSource === 'cached' && styles.cachedBadgeText,
+            ]}>
+              {dataSource === 'live' 
+                ? t('marketIntel.liveGovData', 'Live Government Data') 
+                : t('marketIntel.cachedData', 'Cached Data')}
+            </Text>
+          </View>
+        )}
 
         {/* Today Summary Card */}
         <View style={styles.summaryCard}>
@@ -500,7 +490,11 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
 
             <TouchableOpacity
               style={styles.filterBtn}
-              onPress={() => setShowFilterModal(true)}
+              onPress={() => {
+                // Use requestAnimationFrame so the button responds immediately
+                // before the JS thread starts the modal render work.
+                requestAnimationFrame(() => setShowFilterModal(true));
+              }}
             >
               <SlidersHorizontal size={18} color="#FFFFFF" />
             </TouchableOpacity>
@@ -535,6 +529,21 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
 
           {loading ? (
             renderSkeleton()
+          ) : rawPrices.length === 0 ? (
+            <View style={styles.noDataCard}>
+              <Settings size={38} color={Colors.primary} style={{ marginBottom: 12 }} />
+              <Text style={styles.noDataTitle}>No Live Market Data Available</Text>
+              <Text style={styles.noDataSubtitle}>
+                To view real-time government Mandi prices and AI insights, please configure your AGMARKNET API key in Settings.
+              </Text>
+              <TouchableOpacity
+                style={styles.configBtn}
+                onPress={() => navigation.navigate('MarketApiConfig')}
+              >
+                <Settings size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
+                <Text style={styles.configBtnText}>Configure API Settings</Text>
+              </TouchableOpacity>
+            </View>
           ) : filteredAndSortedStats.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Info size={36} color={Colors.text.secondary} />
@@ -1028,12 +1037,47 @@ const styles = StyleSheet.create({
   cachedBadgeText: {
     color: '#0288D1',
   },
-  mockBadge: {
-    backgroundColor: '#FFEBEE',
-    borderColor: '#FFCDD2',
+  noDataCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    textAlign: 'center',
+    marginVertical: 16,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  mockBadgeText: {
-    color: '#D32F2F',
+  noDataTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  noDataSubtitle: {
+    fontSize: 14,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  configBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  configBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   sourceBadgeText: {
     fontSize: 13,

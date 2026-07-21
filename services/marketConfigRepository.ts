@@ -31,7 +31,7 @@ export const marketConfigRepository = {
 
       return {
         geminiKey: secGemini || process.env.EXPO_PUBLIC_GEMINI_API_KEY || '',
-        mandiKey: secMandi || process.env.EXPO_PUBLIC_MANDI_PRICES || process.env.EXPO_PUBLIC_AGMARKNET_API_KEY || '',
+        mandiKey: secMandi || process.env.EXPO_PUBLIC_AGNI_MARKET_API_KEY || process.env.EXPO_PUBLIC_MANDI_PRICES || process.env.EXPO_PUBLIC_AGMARKNET_API_KEY || '',
         baseUrl: dbBaseUrl || process.env.EXPO_PUBLIC_AGMARKNET_BASE_URL || 'https://api.data.gov.in/resource',
         dailyResourceId: dbDaily || process.env.EXPO_PUBLIC_AGMARKNET_DAILY_RESOURCE_ID || '9ef84a2f-2a54-4608-a471-2ed225f90d74',
         varietyResourceId: dbVariety || process.env.EXPO_PUBLIC_AGMARKNET_VARIETY_RESOURCE_ID || '10a5d401-447a-471a-a035-77987e02584b',
@@ -40,7 +40,7 @@ export const marketConfigRepository = {
       console.warn('Failed to load configuration from marketConfigRepository:', e);
       return {
         geminiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY || '',
-        mandiKey: process.env.EXPO_PUBLIC_MANDI_PRICES || process.env.EXPO_PUBLIC_AGMARKNET_API_KEY || '',
+        mandiKey: process.env.EXPO_PUBLIC_AGNI_MARKET_API_KEY || process.env.EXPO_PUBLIC_MANDI_PRICES || process.env.EXPO_PUBLIC_AGMARKNET_API_KEY || '',
         baseUrl: process.env.EXPO_PUBLIC_AGMARKNET_BASE_URL || 'https://api.data.gov.in/resource',
         dailyResourceId: process.env.EXPO_PUBLIC_AGMARKNET_DAILY_RESOURCE_ID || '9ef84a2f-2a54-4608-a471-2ed225f90d74',
         varietyResourceId: process.env.EXPO_PUBLIC_AGMARKNET_VARIETY_RESOURCE_ID || '10a5d401-447a-471a-a035-77987e02584b',

@@ -135,7 +135,7 @@ export const MarketApiConfigScreen = ({ navigation }: any) => {
           <View style={styles.infoCard}>
             <ShieldAlert size={20} color="#E65100" style={styles.infoIcon} />
             <Text style={styles.infoText}>
-              Modify these configurations at your own discretion. Saving new values forces a test connection. Invalid entries will fall back to local cached mock datasets.
+              Configure your API keys to fetch live mandi market prices and AI intelligence. Valid API credentials are required for real-time government datasets.
             </Text>
           </View>
 
