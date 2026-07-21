@@ -43,11 +43,11 @@
       "expo-notifications",
       "@maplibre/maplibre-react-native"
     ],
+    "owner": "wameez_2986",
     "extra": {
       "eas": {
-        "projectId": "56c2c122-86af-4c0f-bac5-85bc079c339d"
+        "projectId": "169317a1-a866-4864-8727-163c72d96ea6"
       }
-    },
-    "owner": "wameez_2986"
+    }
   }
 }
