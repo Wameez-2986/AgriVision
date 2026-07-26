@@ -16,6 +16,8 @@ import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
+import { checkRateLimit, recordFailedAttempt } from '../../utils/rateLimiter';
+import { sanitizeLog } from '../../utils/securityConfig';
 
 export const ForgotPasswordScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -25,18 +27,33 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
   const handleRequestReset = async () => {
     if (!signIn) return;
-    if (!email) {
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail) {
       Alert.alert(t('common.error'), t('validation.email_required', { defaultValue: 'Please enter your email address.' }));
+      return;
+    }
+
+    // Rate limiting check: Max 3 password reset requests per 10 minutes
+    const rateLimitKey = `forgot_password_${trimmedEmail}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 3, 10 * 60 * 1000, 10 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      Alert.alert(
+        t('common.error'),
+        `Too many password reset requests for this email. Please wait ${minutes} minute(s) before trying again.`
+      );
       return;
     }
 
     setLoading(true);
     try {
       await signIn.create({
-        identifier: email,
+        identifier: trimmedEmail,
       });
 
       await signIn.resetPasswordEmailCode.sendCode();
+      await recordFailedAttempt(rateLimitKey); // Increment request count
 
       Alert.alert(
         t('auth.codeSent', { defaultValue: 'Code Sent' }), 
@@ -44,12 +61,12 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
         [
           { 
             text: t('common.ok'), 
-            onPress: () => navigation.navigate('ResetPassword', { email }) 
+            onPress: () => navigation.navigate('ResetPassword', { email: trimmedEmail }) 
           }
         ]
       );
     } catch (err: any) {
-      console.error('Forgot Password Request Error:', err);
+      sanitizeLog('Forgot Password Request Error', err);
       let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to send reset code.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;

@@ -37,7 +37,7 @@ export const MandiMapViewScreen = ({ navigation }: any) => {
         setRawPrices(prices);
 
         if (user?.id) {
-          const kyc = await api.getKyc(user.id);
+          const kyc = await api.getKyc(user.id, user.id);
           if (kyc && kyc.district && kyc.state) {
             const coords = await marketService.geocodeMandi(kyc.state, kyc.district, kyc.district);
             if (coords) {

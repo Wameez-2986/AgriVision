@@ -15,6 +15,9 @@ import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
+import { validatePassword } from '../../utils/passwordValidation';
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils/rateLimiter';
+import { sanitizeLog, maskEmail } from '../../utils/securityConfig';
 
 export const ResetPasswordScreen = ({ route, navigation }: any) => {
   const { t } = useTranslation();
@@ -26,9 +29,13 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const passwordValidation = validatePassword(password);
+
   const handleResetPassword = async () => {
     if (!signIn) return;
-    if (!code || !password || !confirmPassword) {
+    const trimmedCode = code.trim();
+
+    if (!trimmedCode || !password || !confirmPassword) {
       Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
@@ -36,15 +43,32 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
       Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
-    if (password.length < 8) {
-      Alert.alert(t('common.error'), t('validation.password_too_short', { defaultValue: 'Password must be at least 8 characters long.' }));
+
+    if (!passwordValidation.isValid) {
+      Alert.alert(
+        t('common.error'),
+        `New password does not meet security requirements:\n• ${passwordValidation.errors.join('\n• ')}`
+      );
+      return;
+    }
+
+    // Rate Limit Reset OTP Verification Attempts (max 5 per 10 minutes)
+    const rateLimitKey = `reset_code_${email ? email.toLowerCase().trim() : 'session'}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 5, 10 * 60 * 1000, 10 * 60 * 1000);
+
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      Alert.alert(
+        t('common.error'),
+        `Too many invalid reset code attempts. Please wait ${minutes} minute(s) before trying again.`
+      );
       return;
     }
 
     setLoading(true);
     try {
       const { error: verifyError } = await signIn.resetPasswordEmailCode.verifyCode({
-        code,
+        code: trimmedCode,
       });
 
       if (verifyError) {
@@ -60,8 +84,11 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
       }
 
       if (signIn.status === 'complete') {
+        await resetRateLimit(rateLimitKey);
+        setPassword('');
+        setConfirmPassword('');
         await signIn.finalize({
-          navigate: ({ session }: any) => {
+          navigate: () => {
             // Success! The session is finalized, and AuthContext will synchronize automatically.
           },
         });
@@ -71,11 +98,18 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
           [{ text: t('common.ok') }]
         );
       } else {
-        console.error('Password reset status incomplete:', signIn.status);
+        await recordFailedAttempt(rateLimitKey);
+        setPassword('');
+        setConfirmPassword('');
+        sanitizeLog('Password reset status incomplete', signIn.status);
         Alert.alert(t('common.error'), t('auth.resetIncomplete', { defaultValue: 'Could not complete the password reset. Please try again.' }));
       }
     } catch (err: any) {
-      console.error('Reset Password Error:', err);
+      await recordFailedAttempt(rateLimitKey);
+      setPassword(''); // Clear password memory
+      setConfirmPassword('');
+      sanitizeLog('Reset Password Error', err);
+
       let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to reset password. Please check the code and try again.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;
@@ -105,8 +139,8 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             <Text style={styles.title}>{t('auth.resetPasswordTitle', { defaultValue: 'New Password' })}</Text>
             <Text style={styles.subtext}>
               {t('auth.resetPasswordDesc', { 
-                defaultValue: `Enter the verification code sent to ${email || 'your email'} and choose your new password`,
-                email: email || t('auth.emailLabel')
+                defaultValue: `Enter the 6-digit code sent to ${email ? maskEmail(email) : 'your email'} and choose your new password`,
+                email: email ? maskEmail(email) : t('auth.emailLabel')
               })}
             </Text>
           </View>
@@ -131,6 +165,14 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
               onChangeText={setPassword}
               editable={!loading}
             />
+
+            {password.length > 0 && (
+              <View style={styles.strengthContainer}>
+                <Text style={styles.strengthLabel}>
+                  Strength: <Text style={{ fontWeight: '700' }}>{passwordValidation.strengthLabel}</Text>
+                </Text>
+              </View>
+            )}
 
             <InputField
               label={t('auth.confirmPasswordLabel')}
@@ -198,5 +240,13 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: Theme.spacing.sm,
+  },
+  strengthContainer: {
+    marginBottom: Theme.spacing.sm,
+    paddingHorizontal: 4,
+  },
+  strengthLabel: {
+    fontSize: 12,
+    color: Colors.text.secondary,
   },
 });

@@ -97,7 +97,7 @@ export const CommodityDetailScreen = ({ route, navigation }: any) => {
     const fetchFarmerLocation = async () => {
       if (!user?.id) return;
       try {
-        const kyc = await api.getKyc(user.id);
+        const kyc = await api.getKyc(user.id, user.id);
         if (kyc && kyc.district && kyc.state) {
           setFarmerLocation({ district: kyc.district, state: kyc.state });
           const coords = await marketService.geocodeMandi(kyc.state, kyc.district, kyc.district);

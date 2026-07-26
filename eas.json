@@ -11,20 +11,12 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://fdlprdcesmfzbhrzzrcz.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_S1TpeFj-eEICrjJdxb5L9Q_QLjqiCuN",
-        "EXPO_PUBLIC_WEATHER_API_KEY": "9751747372fd1e52165cd8a2344c3a3a",
-        "EXPO_PUBLIC_DISEASE_DETECTION_KEY": "LeOFsai78Y3QqGsQrtd9N5PJF9CWysf1BzejOavXnm9ljzKsMw"
       }
     },
     "production": {
-      "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://fdlprdcesmfzbhrzzrcz.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_S1TpeFj-eEICrjJdxb5L9Q_QLjqiCuN",
-        "EXPO_PUBLIC_WEATHER_API_KEY": "9751747372fd1e52165cd8a2344c3a3a",
-        "EXPO_PUBLIC_DISEASE_DETECTION_KEY": "LeOFsai78Y3QqGsQrtd9N5PJF9CWysf1BzejOavXnm9ljzKsMw"
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },

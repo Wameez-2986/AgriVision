@@ -17,6 +17,10 @@ import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
+import { validatePassword } from '../../utils/passwordValidation';
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils/rateLimiter';
+import { sanitizeLog, maskEmail } from '../../utils/securityConfig';
+import { abuseProtection } from '../../utils/abuseProtection';
 
 export const SignUpScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -37,12 +41,24 @@ export const SignUpScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState(''); // Hidden honeypot field for bot mitigation
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const passwordValidation = validatePassword(password);
+
   const handleSignUpSubmit = async () => {
     if (!signUp) return;
-    if (!email || !password || !confirmPassword) {
+
+    // Bot Mitigation: Honeypot check
+    if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'SignUpForm')) {
+      Alert.alert(t('common.error'), 'Automated bot request rejected.');
+      return;
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail || !password || !confirmPassword) {
       Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
@@ -50,15 +66,32 @@ export const SignUpScreen = ({ navigation }: any) => {
       Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
-    if (password.length < 8) {
-      Alert.alert(t('common.error'), t('validation.password_too_short', { defaultValue: 'Password must be at least 8 characters long.' }));
+
+    // Strict Password Policy Validation
+    if (!passwordValidation.isValid) {
+      Alert.alert(
+        t('common.error'),
+        `Password does not meet security requirements:\n• ${passwordValidation.errors.join('\n• ')}`
+      );
+      return;
+    }
+
+    // Rate limit signup requests
+    const rateLimitKey = `signup_${trimmedEmail}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 3, 15 * 60 * 1000, 15 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      Alert.alert(
+        t('common.error'),
+        `Too many registration attempts for this email. Please try again in ${minutes} minute(s).`
+      );
       return;
     }
 
     setLoading(true);
     try {
       const { error } = await signUp.password({
-        emailAddress: email,
+        emailAddress: trimmedEmail,
         password,
       });
 
@@ -67,8 +100,11 @@ export const SignUpScreen = ({ navigation }: any) => {
       }
 
       await signUp.verifications.sendEmailCode();
+      setPassword(''); // Clear plaintext password from state
+      setConfirmPassword('');
     } catch (err: any) {
-      console.error('Sign-Up Error:', err);
+      await recordFailedAttempt(rateLimitKey);
+      sanitizeLog('Sign-Up Error', err);
       const errMsg = getLocalizedError(err, 'auth.signUpFailed', 'Failed to sign up.');
       Alert.alert(t('common.error'), errMsg);
     } finally {
@@ -83,10 +119,23 @@ export const SignUpScreen = ({ navigation }: any) => {
       return;
     }
 
+    const trimmedEmail = email.trim().toLowerCase();
+    const rateLimitKey = `otp_verify_${trimmedEmail}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 5, 10 * 60 * 1000, 10 * 60 * 1000);
+
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      Alert.alert(
+        t('common.error'),
+        `Too many failed verification attempts. Please try again in ${minutes} minute(s).`
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await signUp.verifications.verifyEmailCode({
-        code,
+        code: code.trim(),
       });
 
       if (error) {
@@ -94,17 +143,20 @@ export const SignUpScreen = ({ navigation }: any) => {
       }
 
       if (signUp.status === 'complete') {
+        await resetRateLimit(rateLimitKey);
         await signUp.finalize({
-          navigate: ({ session }: any) => {
+          navigate: () => {
             // Success! The session is finalized, and AuthContext will synchronize automatically.
           },
         });
       } else {
-        console.error('Verification succeeded but sign up not complete:', signUp);
+        await recordFailedAttempt(rateLimitKey);
+        sanitizeLog('Verification succeeded but sign up state incomplete', signUp);
         Alert.alert(t('common.error'), t('auth.signUpIncomplete', { defaultValue: 'Sign-up status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
-      console.error('Verification Error:', err);
+      await recordFailedAttempt(rateLimitKey);
+      sanitizeLog('Verification Error', err);
       const errMsg = getLocalizedError(err, 'validation.invalid_code', 'Invalid verification code.');
       Alert.alert(t('common.error'), errMsg);
     } finally {
@@ -114,12 +166,29 @@ export const SignUpScreen = ({ navigation }: any) => {
 
   const handleResendCode = async () => {
     if (!signUp) return;
+    const trimmedEmail = email.trim().toLowerCase();
+    const rateLimitKey = `resend_otp_${trimmedEmail}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 3, 10 * 60 * 1000, 5 * 60 * 1000);
+
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      Alert.alert(
+        t('common.error'),
+        `Please wait ${minutes} minute(s) before requesting a new verification code.`
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       await signUp.verifications.sendEmailCode();
-      Alert.alert(t('auth.codeSent', { defaultValue: 'Code Sent' }), t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' }));
+      await recordFailedAttempt(rateLimitKey); // Track resend count
+      Alert.alert(
+        t('auth.codeSent', { defaultValue: 'Code Sent' }), 
+        t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' })
+      );
     } catch (err: any) {
-      console.error('Resend Code Error:', err);
+      sanitizeLog('Resend Code Error', err);
       const errMsg = getLocalizedError(err, 'auth.resetCodeSentFailed', 'Failed to resend code.');
       Alert.alert(t('common.error'), errMsg);
     } finally {
@@ -149,8 +218,8 @@ export const SignUpScreen = ({ navigation }: any) => {
               <Text style={styles.title}>{t('auth.verifyAccount', { defaultValue: 'Verify Account' })}</Text>
               <Text style={styles.subtext}>
                 {t('auth.verifyAccountDesc', { 
-                  defaultValue: `We sent a verification code to your email address: ${email}`,
-                  email 
+                  defaultValue: `We sent a 6-digit verification code to ${maskEmail(email)}`,
+                  email: maskEmail(email)
                 })}
               </Text>
             </View>
@@ -228,6 +297,15 @@ export const SignUpScreen = ({ navigation }: any) => {
           </View>
 
           <View style={styles.form}>
+            {/* Honeypot field (hidden from human users, targets automated spam bots) */}
+            <TextInput 
+              style={{ display: 'none', height: 0, opacity: 0 }} 
+              value={websiteUrl} 
+              onChangeText={setWebsiteUrl} 
+              autoCapitalize="none"
+              tabIndex={-1} 
+            />
+
             <InputField
               label={t('auth.emailLabel')}
               placeholder={t('auth.emailPlaceholder')}
@@ -247,6 +325,14 @@ export const SignUpScreen = ({ navigation }: any) => {
               onChangeText={setPassword}
               editable={!loading}
             />
+
+            {password.length > 0 && (
+              <View style={styles.strengthContainer}>
+                <Text style={styles.strengthLabel}>
+                  Strength: <Text style={{ fontWeight: '700' }}>{passwordValidation.strengthLabel}</Text>
+                </Text>
+              </View>
+            )}
 
             <InputField
               label={t('auth.confirmPasswordLabel')}
@@ -344,6 +430,14 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: Theme.spacing.md,
+  },
+  strengthContainer: {
+    marginBottom: Theme.spacing.sm,
+    paddingHorizontal: 4,
+  },
+  strengthLabel: {
+    fontSize: 12,
+    color: Colors.text.secondary,
   },
   resendLink: {
     alignItems: 'center',

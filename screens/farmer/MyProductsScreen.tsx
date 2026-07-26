@@ -37,13 +37,14 @@ export const MyProductsScreen = ({ navigation }: any) => {
   }, [navigation]);
 
   const handleDelete = (id: string) => {
+    if (!user?.id) return;
     Alert.alert(t('farmer.deleteTitle'), t('farmer.deleteConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete', { defaultValue: 'Delete' }),
         style: 'destructive',
         onPress: async () => {
-          await api.deleteProduct(id);
+          await api.deleteProduct(id, user.id);
           loadProducts();
         }
       }
@@ -51,7 +52,8 @@ export const MyProductsScreen = ({ navigation }: any) => {
   };
 
   const handleToggle = async (id: string) => {
-    await api.toggleProductStatus(id);
+    if (!user?.id) return;
+    await api.toggleProductStatus(id, user.id);
     loadProducts();
   };
 
@@ -92,7 +94,7 @@ export const MyProductsScreen = ({ navigation }: any) => {
             product={item}
             showActions
             onEdit={() => handleEdit(item)}
-            onDelete={() => handleDelete(item)}
+            onDelete={() => handleDelete(item.id)}
             onToggle={() => handleToggle(item.id)}
           />
         )}

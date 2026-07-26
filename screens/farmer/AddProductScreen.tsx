@@ -10,6 +10,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { sendProductNotificationToBuyers } from '../../services/notificationService';
+import { productSchema, sanitizeTextInput } from '../../utils/inputValidation';
 
 const CATEGORIES = ['Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
 const UNITS = ['kg', 'quintal', 'dozen', 'piece'];
@@ -20,58 +21,78 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const isEdit = route.params?.product != null;
   const product = route.params?.product;
 
-  const [name, setName] = useState(isEdit ? product.name : '');
-  const [price, setPrice] = useState(isEdit ? String(product.price) : '');
-  const [quantity, setQuantity] = useState(isEdit ? String(product.quantity) : '');
-  const [unit, setUnit] = useState(isEdit ? product.unit : 'kg');
-  const [category, setCategory] = useState(isEdit ? product.category : 'Vegetables');
-  const [locationStr, setLocationStr] = useState(isEdit ? product.location : '');
-  const [farmerPhone, setFarmerPhone] = useState(isEdit ? product.farmerPhone : (user?.phoneNumber || '9876543210'));
-  const [imageUri, setImageUri] = useState<string | null>(isEdit ? product.imageUrl : null);
-  
+  const [name, setName] = useState(product?.name || '');
+  const [price, setPrice] = useState(product?.price ? String(product.price) : '');
+  const [quantity, setQuantity] = useState(product?.quantity ? String(product.quantity) : '');
+  const [unit, setUnit] = useState(product?.unit || 'kg');
+  const [category, setCategory] = useState(product?.category || 'Vegetables');
+  const [locationStr, setLocationStr] = useState(product?.location || '');
+  const [farmerPhone, setFarmerPhone] = useState(product?.farmerPhone || user?.phoneNumber || '');
+  const [imageUri, setImageUri] = useState<string | null>(product?.imageUrl || null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+  const [isLocating, setIsLocating] = useState(false);
+
+  useEffect(() => {
+    if (user?.phoneNumber && !farmerPhone) {
+      setFarmerPhone(user.phoneNumber);
+    }
+  }, [user]);
+
   const handlePickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(t('common.error'), t('validation.camera_permission'));
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 1,
+      quality: 0.8,
     });
-    if (!result.canceled) {
+    if (!result.canceled && result.assets[0].uri) {
       setImageUri(result.assets[0].uri);
     }
   };
 
-  const handleTakeImage = async () => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(t('permissions.camera_needed'), t('permissions.camera_desc'));
+  const handleTakePhoto = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(t('common.error'), t('validation.camera_permission'));
       return;
     }
-    let result = await ImagePicker.launchCameraAsync({
+    const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 1,
+      quality: 0.8,
     });
-    if (!result.canceled) {
+    if (!result.canceled && result.assets[0].uri) {
       setImageUri(result.assets[0].uri);
     }
   };
 
-  const handleGetLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(t('permissions.location_needed'), t('permissions.location_desc'));
-      return;
-    }
-    const loc = await Location.getCurrentPositionAsync({});
-    const geocode = await Location.reverseGeocodeAsync({
-      latitude: loc.coords.latitude,
-      longitude: loc.coords.longitude
-    });
-    if (geocode.length > 0) {
-      setLocationStr(`${geocode[0].city || geocode[0].district}, ${geocode[0].region}`);
+  const handleDetectLocation = async () => {
+    setIsLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(t('common.error'), t('validation.location_permission'));
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({});
+      const geocode = await Location.reverseGeocodeAsync({
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude
+      });
+      if (geocode && geocode.length > 0) {
+        const item = geocode[0];
+        const locName = [item.district || item.subregion, item.region].filter(Boolean).join(', ');
+        setLocationStr(locName || `${loc.coords.latitude.toFixed(2)}, ${loc.coords.longitude.toFixed(2)}`);
+      }
+    } catch (e) {
+      Alert.alert(t('common.error'), t('validation.location_error'));
+    } finally {
+      setIsLocating(false);
     }
   };
 
@@ -80,34 +101,61 @@ export const AddProductScreen = ({ navigation, route }: any) => {
       Alert.alert(t('common.error'), t('validation.sign_in_required', { defaultValue: 'Session expired. Please sign in again.' }));
       return;
     }
-    if (!name || !price || !quantity || !locationStr) {
-      Alert.alert(t('common.error'), t('validation.fill_required'));
+
+    const sanitizedName = sanitizeTextInput(name, 100);
+    const sanitizedLocation = sanitizeTextInput(locationStr, 150);
+    const sanitizedPhone = farmerPhone ? farmerPhone.replace(/\D/g, '') : '9999999999';
+
+    // Map units to schema enum values
+    let mappedUnit: 'Quintal' | 'Kg' | 'Tonne' | 'Litre' | 'Dozen' | 'Piece' = 'Kg';
+    const lowerUnit = unit.toLowerCase();
+    if (lowerUnit === 'kg') mappedUnit = 'Kg';
+    else if (lowerUnit === 'quintal') mappedUnit = 'Quintal';
+    else if (lowerUnit === 'dozen') mappedUnit = 'Dozen';
+    else if (lowerUnit === 'piece') mappedUnit = 'Piece';
+
+    // Validate with Zod productSchema
+    const validationResult = productSchema.safeParse({
+      name: sanitizedName,
+      price: Number(price),
+      quantity: Number(quantity),
+      unit: mappedUnit,
+      category: sanitizeTextInput(category, 50),
+      location: sanitizedLocation,
+      farmerPhone: sanitizedPhone.length === 10 ? sanitizedPhone : '9999999999',
+    });
+
+    if (!validationResult.success) {
+      const errorMsg = validationResult.error.issues.map((issue: any) => issue.message).join('\n• ');
+      Alert.alert(t('common.error'), `Validation Error:\n• ${errorMsg}`);
       return;
     }
+
     setIsSubmitting(true);
     try {
+      const validatedData = validationResult.data;
       const payload = {
         ...(isEdit ? { id: product.id } : {}),
-        name,
-        price: Number(price),
-        quantity: Number(quantity),
+        name: validatedData.name,
+        price: validatedData.price,
+        quantity: validatedData.quantity,
         unit,
-        category,
-        location: locationStr,
-        farmerPhone,
+        category: validatedData.category,
+        location: validatedData.location,
+        farmerPhone: validatedData.farmerPhone,
         farmerId: user.id,
         imageUrl: imageUri || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400'
       };
       
-      await api.submitProduct(payload);
+      await api.submitProduct(payload, user.id);
 
-      // Fire-and-forget: notify all buyers about new produce (doesn't block the UI)
+      // Fire-and-forget: notify all buyers about new produce
       if (!isEdit) {
         sendProductNotificationToBuyers({
-          name,
-          location: locationStr,
-          category,
-          price: Number(price),
+          name: validatedData.name,
+          location: validatedData.location,
+          category: validatedData.category,
+          price: validatedData.price,
           unit,
         });
       }
@@ -115,8 +163,8 @@ export const AddProductScreen = ({ navigation, route }: any) => {
       Alert.alert(t('common.success'), t(isEdit ? 'validation.product_updated' : 'validation.product_added'), [
         { text: t('common.ok'), onPress: () => navigation.goBack() }
       ]);
-    } catch (err) {
-      Alert.alert(t('common.error'), t('validation.save_error'));
+    } catch (err: any) {
+      Alert.alert(t('common.error'), err?.message || t('validation.save_error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -143,7 +191,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
           </View>
         )}
         <View style={styles.imageButtonsRow}>
-          <TouchableOpacity style={styles.imgBtn} onPress={handleTakeImage} accessibilityLabel={t('accessibility.camera_btn')} accessibilityRole="button">
+          <TouchableOpacity style={styles.imgBtn} onPress={handleTakePhoto} accessibilityLabel={t('accessibility.camera_btn')} accessibilityRole="button">
             <Camera size={20} color={Colors.primary} />
             <Text style={styles.imgBtnText}>{t('farmer.takePhoto')}</Text>
           </TouchableOpacity>
@@ -191,7 +239,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         <Text style={styles.label}>{t('farmer.location')}</Text>
         <View style={styles.locationInputContainer}>
           <TextInput style={[styles.input, { flex: 1, marginBottom: 0 }]} value={locationStr} onChangeText={setLocationStr} placeholder={t('farmer.location')} />
-          <TouchableOpacity style={styles.gpsBtn} onPress={handleGetLocation} accessibilityLabel={t('accessibility.use_current_location', { defaultValue: 'Use current GPS location button' })} accessibilityRole="button">
+          <TouchableOpacity style={styles.gpsBtn} onPress={handleDetectLocation} accessibilityLabel={t('accessibility.use_current_location', { defaultValue: 'Use current GPS location button' })} accessibilityRole="button">
             <MapPin color="#fff" size={20} />
           </TouchableOpacity>
         </View>

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { PriceRecord } from './marketModels';
 import { marketConfigRepository } from './marketConfigRepository';
+import { abuseProtection } from '../utils/abuseProtection';
 
 const CACHE_KEY_PREFIX = '@gemini_insight_';
 const CACHE_EXPIRY_MS = 12 * 60 * 60 * 1000; // 12 hours cache
@@ -29,6 +30,18 @@ export const aiInsightService = {
     } catch (e) {
       console.warn('Failed to read insights cache:', e);
     }
+
+    // Abuse Protection: Check rate limit for AI generation requests
+    const rateCheck = await abuseProtection.checkRateLimit('AI_GENERATION', commodity);
+    if (!rateCheck.allowed) {
+      const minutes = Math.ceil(rateCheck.retryAfterSeconds / 60);
+      return [
+        `AI Market Insights rate limit reached (max 5 requests per 10 minutes).`,
+        `Please wait ${minutes} minute(s) before requesting new AI market analysis.`
+      ];
+    }
+
+    await abuseProtection.recordAttempt('AI_GENERATION', commodity);
 
     // Filter records for this commodity
     const cropRecords = records.filter(r => r.commodity.toLowerCase() === commodity.toLowerCase());

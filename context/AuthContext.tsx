@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth as useClerkAuth, useUser as useClerkUser } from '@clerk/clerk-expo';
 import { api } from '../services/api';
-import { registerForPushNotificationsAsync } from '../services/notificationService';
-import * as Notifications from 'expo-notifications';
+import { registerForPushNotificationsAsync, getExpoPushTokenSafely } from '../services/notificationService';
 import { supabase } from '../services/supabaseClient';
+import { sanitizeLog } from '../utils/securityConfig';
 
 export interface User {
   id: string;
@@ -23,38 +23,67 @@ interface AuthContextType {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   selectRole: (role: 'farmer' | 'buyer') => Promise<void>;
+  getToken: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { userId, isSignedIn, isLoaded: authLoaded, signOut } = useClerkAuth();
+  const { userId, isSignedIn, isLoaded: authLoaded, signOut, getToken: getClerkToken } = useClerkAuth();
   const { user: clerkUser, isLoaded: userLoaded } = useClerkUser();
   const [dbUser, setDbUser] = useState<User | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [dbLoading, setDbLoading] = useState(false);
+  const syncedClerkIdRef = useRef<string | null>(null);
 
+  // Safe wrapper to get latest session JWT token
+  const fetchSessionToken = useCallback(async (): Promise<string | null> => {
+    if (!isSignedIn) return null;
+    try {
+      const jwt = await getClerkToken();
+      setSessionToken(jwt || null);
+      return jwt || null;
+    } catch (err) {
+      sanitizeLog('Failed to retrieve active session token', err);
+      setSessionToken(null);
+      return null;
+    }
+  }, [isSignedIn, getClerkToken]);
+
+  // Sync session & user record when auth state changes
   useEffect(() => {
     let active = true;
 
     const sync = async () => {
-      if (isSignedIn && clerkUser) {
-        setDbLoading(true);
+      if (isSignedIn && clerkUser?.id) {
+        const isNewUserSync = syncedClerkIdRef.current !== clerkUser.id || !dbUser;
+        if (isNewUserSync) {
+          setDbLoading(true);
+        }
+
         try {
+          await fetchSessionToken();
           const response = await api.syncUser(clerkUser);
           if (active && response.success) {
             setDbUser(response.user);
+            syncedClerkIdRef.current = clerkUser.id;
             // Silently register/refresh Expo push token on every login
             registerForPushNotificationsAsync(response.user.id).catch(
               (err) => console.warn('Push token registration failed:', err)
             );
           }
         } catch (error) {
-          console.error('Error syncing Clerk user with Supabase:', error);
+          sanitizeLog('Error syncing Clerk user with Supabase', error);
         } finally {
-          if (active) setDbLoading(false);
+          if (active && isNewUserSync) {
+            setDbLoading(false);
+          }
         }
       } else if (!isSignedIn) {
+        syncedClerkIdRef.current = null;
         setDbUser(null);
+        setSessionToken(null);
+        setDbLoading(false);
       }
     };
 
@@ -65,30 +94,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       active = false;
     };
-  }, [isSignedIn, clerkUser, authLoaded, userLoaded]);
+  }, [isSignedIn, clerkUser?.id, authLoaded, userLoaded]);
+
+  // Session expiry check interval (runs every 5 minutes to verify token validity)
+  useEffect(() => {
+    if (!isSignedIn) return;
+
+    const interval = setInterval(async () => {
+      const currentToken = await fetchSessionToken();
+      if (!currentToken) {
+        sanitizeLog('Session token expired or invalidated. Signing out.');
+        await signOut();
+        setDbUser(null);
+        setSessionToken(null);
+      }
+    }, 5 * 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, [isSignedIn, fetchSessionToken, signOut]);
 
   const logout = async () => {
     setDbLoading(true);
     try {
       // Clear token for this user before completing sign-out
       try {
-        const tokenData = await Notifications.getExpoPushTokenAsync({
-          projectId: '32030d11-d1fc-4205-891c-76b5494d0d6c',
-        });
-        if (tokenData?.data) {
+        const pushToken = await getExpoPushTokenSafely();
+        if (pushToken) {
           await supabase
             .from('device_tokens')
             .delete()
-            .eq('token', tokenData.data);
+            .eq('token', pushToken);
         }
       } catch (err) {
         console.warn('Failed to clear device push token on logout:', err);
       }
 
+      syncedClerkIdRef.current = null;
       await signOut();
       setDbUser(null);
+      setSessionToken(null);
     } catch (error) {
-      console.error('Logout failed:', error);
+      sanitizeLog('Logout failed', error);
     } finally {
       setDbLoading(false);
     }
@@ -96,16 +142,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshUser = async () => {
     if (clerkUser) {
-      setDbLoading(true);
       try {
+        await fetchSessionToken();
         const response = await api.syncUser(clerkUser);
         if (response.success) {
           setDbUser(response.user);
         }
       } catch (error) {
-        console.error('Failed to refresh user:', error);
-      } finally {
-        setDbLoading(false);
+        sanitizeLog('Failed to refresh user', error);
       }
     }
   };
@@ -119,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setDbUser(response.user);
         }
       } catch (error) {
-        console.error('Failed to set role:', error);
+        sanitizeLog('Failed to set role', error);
       } finally {
         setDbLoading(false);
       }
@@ -127,10 +171,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isLoading = !authLoaded || (isSignedIn && !userLoaded) || dbLoading;
-  const token = isSignedIn ? userId : null;
+  const token = sessionToken || (isSignedIn ? userId : null);
 
   return (
-    <AuthContext.Provider value={{ user: dbUser, token, isLoading, logout, refreshUser, selectRole }}>
+    <AuthContext.Provider 
+      value={{ 
+        user: dbUser, 
+        token, 
+        isLoading, 
+        logout, 
+        refreshUser, 
+        selectRole,
+        getToken: fetchSessionToken 
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

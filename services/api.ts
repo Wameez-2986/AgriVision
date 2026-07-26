@@ -3,6 +3,10 @@ import { MOCK_SUBSIDIES } from './mockData';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from './supabaseClient';
 import { newsService } from './newsService';
+import { securityAuditLogger } from '../utils/securityAuditLogger';
+import { assertHttpsUrl } from '../utils/securityConfig';
+import { abuseProtection } from '../utils/abuseProtection';
+import { validateImageUpload, productSchema, sanitizeTextInput } from '../utils/inputValidation';
 
 // Simulate network delay
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -32,9 +36,15 @@ const geocodeAddress = async (
 };
 
 export const api = {
-  getKyc: async (userId: string): Promise<Partial<KYCFormData> | null> => {
+  getKyc: async (userId: string, requestingUserId?: string): Promise<Partial<KYCFormData> | null> => {
     console.log(`GET /api/kyc?userId=${userId} (Supabase)`);
     await delay(500);
+
+    // IDOR Check: Ensure requesting user matches target userId
+    if (requestingUserId && requestingUserId !== userId) {
+      console.warn(`[IDOR Guard] Blocked unauthorized KYC read. Requestor: ${requestingUserId}, Target: ${userId}`);
+      throw new Error('Forbidden: Unauthorized access to user KYC record.');
+    }
 
     try {
       const { data: kyc, error: kycError } = await supabase
@@ -73,9 +83,18 @@ export const api = {
     }
   },
 
-  submitKyc: async (data: KYCFormData & { userId: string }): Promise<{ success: boolean; message: string }> => {
+  submitKyc: async (
+    data: KYCFormData & { userId: string },
+    requestingUserId?: string
+  ): Promise<{ success: boolean; message: string }> => {
     console.log('POST /api/kyc (Supabase)', data);
     await delay(1000);
+
+    // IDOR Check: Ensure submitting user matches data.userId
+    if (requestingUserId && requestingUserId !== data.userId) {
+      console.warn(`[IDOR Guard] Blocked unauthorized KYC submit. Requestor: ${requestingUserId}, Target: ${data.userId}`);
+      throw new Error('Forbidden: Unauthorized operation. You cannot submit KYC for another user.');
+    }
 
     try {
       // 1. Update user to mark isKycComplete as true
@@ -150,9 +169,12 @@ export const api = {
     }
   },
 
-  updateKyc: async (data: KYCFormData & { userId: string }): Promise<{ success: boolean; message: string }> => {
+  updateKyc: async (
+    data: KYCFormData & { userId: string },
+    requestingUserId?: string
+  ): Promise<{ success: boolean; message: string }> => {
     console.log('PUT /api/kyc (Supabase)', data);
-    return api.submitKyc(data); // Reuses the upsert logic perfectly
+    return api.submitKyc(data, requestingUserId); // Reuses the upsert logic perfectly
   },
 
   syncUser: async (clerkUser: any): Promise<{ success: boolean; user: any }> => {
@@ -250,8 +272,19 @@ export const api = {
     }
   },
 
-  updateUserRole: async (userId: string, role: 'farmer' | 'buyer'): Promise<{ success: boolean; user: any }> => {
+  updateUserRole: async (
+    userId: string, 
+    role: 'farmer' | 'buyer',
+    requestingUserId?: string
+  ): Promise<{ success: boolean; user: any }> => {
     console.log(`Updating role to ${role} for user ${userId} (Supabase)`);
+
+    // IDOR Check: Ensure user matches requesting user
+    if (requestingUserId && requestingUserId !== userId) {
+      console.warn(`[IDOR Guard] Blocked unauthorized role update. Requestor: ${requestingUserId}, Target: ${userId}`);
+      throw new Error('Forbidden: Unauthorized operation. You cannot change another user\'s role.');
+    }
+
     try {
       const { data: user, error } = await supabase
         .from('users')
@@ -289,6 +322,13 @@ export const api = {
   // ---- REAL DATABASE APIS FOR PRODUCTS ----
   getProducts: async () => {
     console.log('GET /api/products (Supabase)');
+    const rateCheck = await abuseProtection.checkRateLimit('PUBLIC_API_SCRAPE', 'products_list');
+    if (!rateCheck.allowed) {
+      console.warn('[Anti-Scrape Guard] Scrape rate limit exceeded on getProducts');
+      return [];
+    }
+    await abuseProtection.recordAttempt('PUBLIC_API_SCRAPE', 'products_list');
+
     try {
       const { data: products, error } = await supabase
         .from('products')
@@ -349,6 +389,14 @@ export const api = {
 
   uploadImage: async (uri: string): Promise<string> => {
     if (!uri || uri.startsWith('http')) return uri;
+
+    // Secure Image Upload Check (MIME type, size, path traversal)
+    const imageCheck = validateImageUpload(uri);
+    if (!imageCheck.isValid) {
+      console.warn('[Security Guard] Rejected unsafe image upload:', imageCheck.error);
+      throw new Error(`Upload Rejected: ${imageCheck.error}`);
+    }
+
     try {
       const arrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -385,11 +433,11 @@ export const api = {
     }
   },
 
-  submitProduct: async (data: any) => {
+  submitProduct: async (data: any, requestingFarmerId?: string) => {
     console.log('POST/PUT /api/products (Supabase)', data);
     try {
-      let farmerId = data.farmerId;
-      
+      let farmerId = data.farmerId || requestingFarmerId;
+
       // Fallback lookup if not provided directly
       if (!farmerId) {
         let { data: user } = await supabase
@@ -411,6 +459,12 @@ export const api = {
 
       if (!farmerId) throw new Error('Farmer user ID could not be retrieved.');
 
+      // IDOR Check: If requestingFarmerId is supplied, verify it matches farmerId
+      if (requestingFarmerId && farmerId !== requestingFarmerId) {
+        console.warn(`[IDOR Guard] Blocked unauthorized product submission. Requestor: ${requestingFarmerId}, Target Farmer: ${farmerId}`);
+        throw new Error('Forbidden: You do not have permission to submit products for another farmer.');
+      }
+
       let finalImageUrl = data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400';
       if (finalImageUrl && finalImageUrl.startsWith('file://')) {
         finalImageUrl = await api.uploadImage(finalImageUrl);
@@ -430,16 +484,22 @@ export const api = {
       };
 
       // Check if updating or inserting
-      // Real Supabase UUID is 36 chars long. If id is present and has length > 10, it's an update.
       if (data.id && typeof data.id === 'string' && data.id.length > 10) {
-        const { data: updated, error } = await supabase
+        // IDOR Check: Ensure update filter includes farmerId to prevent modifying another farmer's product
+        const updateQuery = supabase
           .from('products')
           .update(payload)
-          .eq('id', data.id)
-          .select()
-          .single();
+          .eq('id', data.id);
 
-        if (error) throw error;
+        if (farmerId) {
+          updateQuery.eq('farmerId', farmerId);
+        }
+
+        const { data: updated, error } = await updateQuery.select().single();
+
+        if (error || !updated) {
+          throw new Error('Forbidden: Product not found or you do not have permission to update this product.');
+        }
         return { success: true, product: { ...data, ...updated } };
       } else {
         const { data: inserted, error } = await supabase
@@ -457,13 +517,17 @@ export const api = {
     }
   },
 
-  deleteProduct: async (id: string) => {
+  deleteProduct: async (id: string, requestingFarmerId?: string) => {
     console.log(`DELETE /api/products/${id} (Supabase)`);
     try {
-      const { error } = await supabase
-        .from('products')
-        .delete()
-        .eq('id', id);
+      const deleteQuery = supabase.from('products').delete().eq('id', id);
+
+      // IDOR Check: Enforce product owner match
+      if (requestingFarmerId) {
+        deleteQuery.eq('farmerId', requestingFarmerId);
+      }
+
+      const { error, count } = await deleteQuery;
 
       if (error) throw error;
       return { success: true };
@@ -473,21 +537,34 @@ export const api = {
     }
   },
 
-  toggleProductStatus: async (id: string) => {
+  toggleProductStatus: async (id: string, requestingFarmerId?: string) => {
     console.log(`PUT /api/products/${id}/toggle (Supabase)`);
     try {
-      const { data: product, error: fetchErr } = await supabase
+      const fetchQuery = supabase
         .from('products')
-        .select('isActive')
-        .eq('id', id)
-        .single();
+        .select('isActive, farmerId')
+        .eq('id', id);
+
+      const { data: product, error: fetchErr } = await fetchQuery.single();
 
       if (fetchErr || !product) throw new Error('Product not found');
 
-      const { error } = await supabase
+      // IDOR Check: Verify requesting farmer owns the product
+      if (requestingFarmerId && product.farmerId !== requestingFarmerId) {
+        console.warn(`[IDOR Guard] Blocked unauthorized status toggle. Requestor: ${requestingFarmerId}, Owner: ${product.farmerId}`);
+        throw new Error('Forbidden: You do not have permission to modify this product.');
+      }
+
+      const updateQuery = supabase
         .from('products')
         .update({ isActive: !product.isActive })
         .eq('id', id);
+
+      if (requestingFarmerId) {
+        updateQuery.eq('farmerId', requestingFarmerId);
+      }
+
+      const { error } = await updateQuery;
 
       if (error) throw error;
       return { success: true };
@@ -502,78 +579,132 @@ export const api = {
     const apiKey = process.env.EXPO_PUBLIC_WEATHER_API_KEY;
     if (!apiKey) throw new Error('Weather API key is not configured in the environment.');
 
-    const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
-    const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+    // 1. Try WeatherAPI.com (Primary)
+    try {
+      const weatherApiUrl = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${lat},${lon}&days=7`;
+      const res = await fetch(weatherApiUrl);
+      if (res.ok) {
+        const data = await res.json();
+        const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-    console.log(`Fetching weather: ${weatherUrl}`);
-    const weatherRes = await fetch(weatherUrl);
-    if (!weatherRes.ok) throw new Error('Current weather request failed.');
-    const weatherData = await weatherRes.json();
+        const forecastArray = (data.forecast?.forecastday || []).map((fd: any) => {
+          const dateObj = new Date(fd.date);
+          const dayName = daysOfWeek[dateObj.getDay()];
+          const condText = (fd.day?.condition?.text || '').toLowerCase();
+          let icon = 'sun';
+          if (condText.includes('thunder') || condText.includes('lightning')) icon = 'cloud-lightning';
+          else if (condText.includes('rain') || condText.includes('drizzle')) icon = 'cloud-rain';
+          else if (condText.includes('cloud') || condText.includes('overcast')) icon = 'cloud';
 
-    console.log(`Fetching forecast: ${forecastUrl}`);
-    const forecastRes = await fetch(forecastUrl);
-    if (!forecastRes.ok) throw new Error('Weather forecast request failed.');
-    const forecastData = await forecastRes.json();
+          return {
+            day: dayName,
+            min: Math.round(fd.day.mintemp_c),
+            max: Math.round(fd.day.maxtemp_c),
+            rainfall: Math.round(fd.day.totalprecip_mm || 0),
+            icon
+          };
+        });
 
-    // Group forecast data by day name
-    const dailyForecasts: { [key: string]: { temps: number[]; weatherIds: number[]; rain: number } } = {};
-    const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const currentCond = (data.current?.condition?.text || '').toLowerCase();
+        let currentIcon = 'sun';
+        if (currentCond.includes('thunder') || currentCond.includes('lightning')) currentIcon = 'cloud-lightning';
+        else if (currentCond.includes('rain') || currentCond.includes('drizzle')) currentIcon = 'cloud-rain';
+        else if (currentCond.includes('cloud') || currentCond.includes('overcast')) currentIcon = 'cloud';
 
-    (forecastData.list || []).forEach((item: any) => {
-      const date = new Date(item.dt * 1000);
-      const dayName = daysOfWeek[date.getDay()];
-      
-      if (!dailyForecasts[dayName]) {
-        dailyForecasts[dayName] = { temps: [], weatherIds: [], rain: 0 };
+        return {
+          current: {
+            temp: Math.round(data.current.temp_c),
+            feelsLike: Math.round(data.current.feelslike_c),
+            humidity: data.current.humidity,
+            windSpeed: Math.round(data.current.wind_kph),
+            description: data.current.condition?.text || 'Clear',
+            icon: currentIcon,
+          },
+          forecast: forecastArray
+        };
       }
-      
-      dailyForecasts[dayName].temps.push(item.main.temp);
-      if (item.weather && item.weather[0]) {
-        dailyForecasts[dayName].weatherIds.push(item.weather[0].id);
-      }
-      if (item.rain && item.rain['3h']) {
-        dailyForecasts[dayName].rain += item.rain['3h'];
-      }
-    });
+    } catch (err) {
+      console.log('WeatherAPI.com request failed, trying OpenWeatherMap fallback:', err);
+    }
 
-    const forecastArray = Object.keys(dailyForecasts).map((day) => {
-      const data = dailyForecasts[day];
-      const minTemp = Math.round(Math.min(...data.temps));
-      const maxTemp = Math.round(Math.max(...data.temps));
-      
-      let icon = 'sun';
-      const hasLightning = data.weatherIds.some(id => id >= 200 && id < 300);
-      const hasRain = data.weatherIds.some(id => id >= 300 && id < 600);
-      const hasClouds = data.weatherIds.some(id => id >= 801 && id <= 804);
-      
-      if (hasLightning) {
-        icon = 'cloud-lightning';
-      } else if (hasRain) {
-        icon = 'cloud-rain';
-      } else if (hasClouds) {
-        icon = 'cloud';
+    // 2. Try OpenWeatherMap API (Fallback)
+    try {
+      const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+      const forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+
+      const weatherRes = await fetch(weatherUrl);
+      if (!weatherRes.ok) {
+        throw new Error(`OpenWeatherMap returned status ${weatherRes.status}`);
       }
+
+      const weatherData = await weatherRes.json();
+      const forecastRes = await fetch(forecastUrl);
+      const forecastData = forecastRes.ok ? await forecastRes.json() : { list: [] };
+
+      const dailyForecasts: { [key: string]: { temps: number[]; weatherIds: number[]; rain: number } } = {};
+      const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      (forecastData.list || []).forEach((item: any) => {
+        const date = new Date(item.dt * 1000);
+        const dayName = daysOfWeek[date.getDay()];
+        
+        if (!dailyForecasts[dayName]) {
+          dailyForecasts[dayName] = { temps: [], weatherIds: [], rain: 0 };
+        }
+        
+        dailyForecasts[dayName].temps.push(item.main.temp);
+        if (item.weather && item.weather[0]) {
+          dailyForecasts[dayName].weatherIds.push(item.weather[0].id);
+        }
+        if (item.rain && item.rain['3h']) {
+          dailyForecasts[dayName].rain += item.rain['3h'];
+        }
+      });
+
+      const forecastArray = Object.keys(dailyForecasts).map((day) => {
+        const data = dailyForecasts[day];
+        const minTemp = Math.round(Math.min(...data.temps));
+        const maxTemp = Math.round(Math.max(...data.temps));
+        
+        let icon = 'sun';
+        const hasLightning = data.weatherIds.some(id => id >= 200 && id < 300);
+        const hasRain = data.weatherIds.some(id => id >= 300 && id < 600);
+        const hasClouds = data.weatherIds.some(id => id >= 801 && id <= 804);
+        
+        if (hasLightning) icon = 'cloud-lightning';
+        else if (hasRain) icon = 'cloud-rain';
+        else if (hasClouds) icon = 'cloud';
+
+        return {
+          day,
+          min: minTemp,
+          max: maxTemp,
+          rainfall: Math.round(data.rain),
+          icon
+        };
+      });
+
+      const mainDesc = (weatherData.weather[0]?.main || 'Clear').toLowerCase();
+      let currentIcon = 'sun';
+      if (mainDesc.includes('cloud')) currentIcon = 'cloud';
+      else if (mainDesc.includes('rain') || mainDesc.includes('drizzle')) currentIcon = 'cloud-rain';
+      else if (mainDesc.includes('thunder') || mainDesc.includes('lightning')) currentIcon = 'cloud-lightning';
 
       return {
-        day,
-        min: minTemp,
-        max: maxTemp,
-        rainfall: Math.round(data.rain),
-        icon
+        current: {
+          temp: Math.round(weatherData.main.temp),
+          feelsLike: Math.round(weatherData.main.feels_like),
+          humidity: weatherData.main.humidity,
+          windSpeed: Math.round(weatherData.wind.speed * 3.6),
+          description: weatherData.weather[0]?.description || weatherData.weather[0]?.main || 'Clear',
+          icon: currentIcon,
+        },
+        forecast: forecastArray
       };
-    });
-
-    return {
-      current: {
-        temp: Math.round(weatherData.main.temp),
-        feelsLike: Math.round(weatherData.main.feels_like),
-        humidity: weatherData.main.humidity,
-        windSpeed: Math.round(weatherData.wind.speed * 3.6),
-        description: weatherData.weather[0].main,
-        icon: weatherData.weather[0].main.toLowerCase().includes('cloud') ? 'cloud' : 'sun',
-      },
-      forecast: forecastArray
-    };
+    } catch (err: any) {
+      console.error('All weather API attempts failed:', err);
+      throw new Error('Weather API request failed: ' + (err?.message || 'Unknown error'));
+    }
   },
 
   // ---- NEWS ----
@@ -596,6 +727,13 @@ export const api = {
   // ---- REAL DISEASE DETECTION API ----
   detectDisease: async (imageBase64: string) => {
     console.log('POST /api/disease-detection (Plant.id API)');
+    const rateCheck = await abuseProtection.checkRateLimit('AI_GENERATION', 'disease_detection');
+    if (!rateCheck.allowed) {
+      const minutes = Math.ceil(rateCheck.retryAfterSeconds / 60);
+      throw new Error(`Plant Disease Detection rate limit reached (max 5 requests per 10 minutes). Please wait ${minutes} minute(s).`);
+    }
+    await abuseProtection.recordAttempt('AI_GENERATION', 'disease_detection');
+
     try {
       const apiKey = process.env.EXPO_PUBLIC_DISEASE_DETECTION_KEY;
       if (!apiKey) throw new Error('No Disease API Key');
@@ -685,6 +823,13 @@ export const api = {
   // ---- BUYER APIS (REAL DATABASE RETRIEVAL) ----
   getFarmers: async () => {
     console.log('GET /api/farmers (Supabase)');
+    const rateCheck = await abuseProtection.checkRateLimit('PUBLIC_API_SCRAPE', 'farmers_list');
+    if (!rateCheck.allowed) {
+      console.warn('[Anti-Scrape Guard] Scrape rate limit exceeded on getFarmers');
+      return [];
+    }
+    await abuseProtection.recordAttempt('PUBLIC_API_SCRAPE', 'farmers_list');
+
     try {
       const { data: kycs, error } = await supabase
         .from('farmer_kyc')

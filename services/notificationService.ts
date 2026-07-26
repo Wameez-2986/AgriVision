@@ -1,6 +1,29 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { supabase } from './supabaseClient';
+import Constants from 'expo-constants';
+
+// ─────────────────────────────────────────────
+// Safely fetch Expo push token without throwing on unconfigured project IDs
+// ─────────────────────────────────────────────
+export async function getExpoPushTokenSafely(): Promise<string | null> {
+  try {
+    const projectId =
+      Constants.expoConfig?.extra?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+
+    let tokenData;
+    if (projectId) {
+      tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
+    } else {
+      tokenData = await Notifications.getExpoPushTokenAsync();
+    }
+    return tokenData?.data || null;
+  } catch (err: any) {
+    console.warn('Expo push token fetch skipped:', err?.message || err);
+    return null;
+  }
+}
 
 // ─────────────────────────────────────────────
 // Configure how notifications appear in the foreground
@@ -45,11 +68,9 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       return null;
     }
 
-    // Get Expo push token
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: '32030d11-d1fc-4205-891c-76b5494d0d6c', // from app.json extra.eas.projectId
-    });
-    const token = tokenData.data;
+    // Get Expo push token safely
+    const token = await getExpoPushTokenSafely();
+    if (!token) return null;
 
     // Persist token in device_tokens table
     const { error: dbError } = await supabase
@@ -57,10 +78,11 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       .upsert({ userId, token, updatedAt: new Date().toISOString() }, { onConflict: 'token' });
 
     if (dbError) {
-      throw new Error('Supabase token registration failed: ' + dbError.message);
+      console.warn('Supabase token registration warning:', dbError.message);
+    } else {
+      console.log('Push token registered:', token);
     }
 
-    console.log('Push token registered:', token);
     return token;
   } catch (err) {
     console.warn('Failed to register for push notifications:', err);

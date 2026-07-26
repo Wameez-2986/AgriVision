@@ -17,6 +17,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import RNPickerSelect from 'react-native-picker-select';
 import { Colors, Theme } from '../../constants/theme';
 import { kycSchema, KYCFormData, INDIAN_STATES, CROP_OPTIONS } from '../../utils/kycSchema';
+import { sanitizeTextInput } from '../../utils/inputValidation';
 import { StepProgressBar } from '../../components/StepProgressBar';
 import { RadioGroup } from '../../components/RadioGroup';
 import { TagInput } from '../../components/TagInput';
@@ -25,7 +26,7 @@ import { api } from '../../services/api';
 import { ArrowLeft, ArrowRight, CheckCircle2, Check } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 
-export const KYCForm = ({ route, navigation }: any) => {
+export const KYCForm = ({ navigation, route }: any) => {
   const { t } = useTranslation();
   const { refreshUser, user } = useAuth();
   const phone = route?.params?.phone || user?.phoneNumber || '';
@@ -60,13 +61,13 @@ export const KYCForm = ({ route, navigation }: any) => {
         return;
       }
     } else if (currentStep === 2) {
-      if (!watch('houseNo') || !watch('gramPanchayat') || !watch('district') || !watch('state') || watch('pinCode').length !== 6) {
+      if (!watch('houseNo') || !watch('gramPanchayat') || !watch('district') || !watch('state') || !watch('pinCode') || errors.houseNo || errors.gramPanchayat || errors.district || errors.state || errors.pinCode) {
         Alert.alert(t('validation.incomplete'), t('validation.address_incomplete'));
         return;
       }
     } else if (currentStep === 3) {
-      if (!watch('primaryCrop')) {
-        Alert.alert(t('validation.incomplete'), t('validation.crop_required'));
+      if (!watch('primaryCrop') || errors.primaryCrop) {
+        Alert.alert(t('validation.incomplete'), t('validation.crop_incomplete', { defaultValue: 'Please select a primary crop.' }));
         return;
       }
     }
@@ -86,9 +87,24 @@ export const KYCForm = ({ route, navigation }: any) => {
       Alert.alert(t('common.error'), t('validation.user_missing', { defaultValue: 'User ID is missing. Please sign in again.' }));
       return;
     }
+
+    // Sanitize all text fields against XSS & script injection
+    const sanitizedPayload: KYCFormData = {
+      ...data,
+      fullName: sanitizeTextInput(data.fullName, 100),
+      houseNo: sanitizeTextInput(data.houseNo, 150),
+      gramPanchayat: sanitizeTextInput(data.gramPanchayat, 150),
+      district: sanitizeTextInput(data.district, 100),
+      state: sanitizeTextInput(data.state, 100),
+      landmark: data.landmark ? sanitizeTextInput(data.landmark, 150) : undefined,
+      primaryCrop: sanitizeTextInput(data.primaryCrop, 100),
+      secondaryCrop: data.secondaryCrop ? sanitizeTextInput(data.secondaryCrop, 100) : undefined,
+      otherCrops: data.otherCrops ? data.otherCrops.map(c => sanitizeTextInput(c, 100)) : undefined,
+    };
+
     setSubmitting(true);
     try {
-      const response = await api.submitKyc({ ...data, userId: user.id });
+      const response = await api.submitKyc({ ...sanitizedPayload, userId: user.id }, user.id);
       if (response.success) {
         await refreshUser();
         Alert.alert(t('common.success'), t('kyc.successDesc'), [

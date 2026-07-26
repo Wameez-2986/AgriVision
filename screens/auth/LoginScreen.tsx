@@ -9,7 +9,8 @@ import {
   Platform,
   ScrollView,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
+  TextInput
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignIn, useOAuth } from '@clerk/clerk-expo';
@@ -19,16 +20,21 @@ import { Colors, Theme } from '../../constants/theme';
 import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
+import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils/rateLimiter';
+import { sanitizeLog } from '../../utils/securityConfig';
+import { securityAuditLogger } from '../../utils/securityAuditLogger';
+import { abuseProtection } from '../../utils/abuseProtection';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export const LoginScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
-  const { signIn, fetchStatus } = useSignIn() as any;
+  const { signIn } = useSignIn() as any;
   const { startOAuthFlow } = useOAuth({ strategy: 'oauth_google' });
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState(''); // Hidden honeypot field
   const [emailLoading, setEmailLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -41,9 +47,11 @@ export const LoginScreen = ({ navigation }: any) => {
 
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId });
+        securityAuditLogger.logAuthAttempt('LOGIN_SUCCESS', undefined, undefined);
       }
     } catch (err: any) {
-      console.error('Google Sign-In Error:', err);
+      sanitizeLog('Google Sign-In Error', err);
+      securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', undefined, undefined, err);
       Alert.alert(
         t('common.error'),
         err.message || t('auth.googleSignInError', { defaultValue: 'An error occurred during Google Sign-In. Please try again.' })
@@ -55,15 +63,37 @@ export const LoginScreen = ({ navigation }: any) => {
 
   const handleEmailSignIn = async () => {
     if (!signIn) return;
-    if (!email || !password) {
+
+    // Bot Mitigation: Honeypot check
+    if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'LoginForm')) {
+      Alert.alert(t('common.error'), 'Automated bot request rejected.');
+      return;
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail || !password) {
       Alert.alert(t('common.error'), t('validation.enter_credentials', { defaultValue: 'Please enter both email and password.' }));
+      return;
+    }
+
+    // Rate Limiting Check
+    const rateLimitKey = `login_${trimmedEmail}`;
+    const rateLimit = await checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000, 15 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
+      securityAuditLogger.logAuthAttempt('LOCKOUT', trimmedEmail);
+      Alert.alert(
+        t('common.error'),
+        `Too many failed login attempts. Account temporarily locked for security. Please try again in ${minutes} minute(s).`
+      );
       return;
     }
 
     setEmailLoading(true);
     try {
       const { error } = await signIn.password({
-        emailAddress: email,
+        emailAddress: trimmedEmail,
         password,
       });
 
@@ -72,17 +102,26 @@ export const LoginScreen = ({ navigation }: any) => {
       }
 
       if (signIn.status === 'complete') {
+        await resetRateLimit(rateLimitKey);
+        setPassword(''); // Clear sensitive password from memory
+        securityAuditLogger.logAuthAttempt('LOGIN_SUCCESS', trimmedEmail);
         await signIn.finalize({
-          navigate: ({ session }: any) => {
-            // The signed-in session is registered, AuthContext will sync with Supabase automatically.
+          navigate: () => {
+            // Signed-in session finalized, AuthContext will sync with Supabase automatically.
           },
         });
       } else {
-        console.error('Sign-in status incomplete:', signIn.status);
+        await recordFailedAttempt(rateLimitKey);
+        setPassword('');
+        securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', trimmedEmail, undefined, 'Incomplete sign-in status');
         Alert.alert(t('common.error'), t('auth.loginIncomplete', { defaultValue: 'Your sign-in status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
-      console.error('Email Sign-In Error:', err);
+      await recordFailedAttempt(rateLimitKey);
+      setPassword(''); // Always wipe password state on error
+      sanitizeLog('Email Sign-In Failure', err);
+      securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', trimmedEmail, undefined, err);
+
       let errMsg = t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' });
       if (err.errors?.[0]?.message) {
         errMsg = err.errors[0].message;
@@ -141,6 +180,15 @@ export const LoginScreen = ({ navigation }: any) => {
 
           {/* Email / Password Form (Secondary Option) */}
           <View style={styles.form}>
+            {/* Honeypot field (hidden from human users, targets automated bots) */}
+            <TextInput 
+              style={{ display: 'none', height: 0, opacity: 0 }} 
+              value={websiteUrl} 
+              onChangeText={setWebsiteUrl} 
+              autoCapitalize="none"
+              tabIndex={-1} 
+            />
+
             <InputField
               label={t('auth.emailLabel')}
               placeholder={t('auth.emailPlaceholder')}
