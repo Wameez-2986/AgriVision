@@ -10,16 +10,16 @@
 export const auditEnvironmentSecrets = (): { safe: boolean; warnings: string[] } => {
   const warnings: string[] = [];
 
-  // Check if service role or admin keys are improperly exposed
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_SERVICE_ROLE_KEY) {
-    warnings.push('CRITICAL: Supabase Service Role Key is exposed in environment variables! Remove immediately.');
+  // Check if EXPO_PUBLIC_ client-bundle variables improperly expose secrets
+  if (process.env.EXPO_PUBLIC_SUPABASE_SERVICE_ROLE_KEY) {
+    warnings.push('CRITICAL: Supabase Service Role Key is exposed in client environment variables!');
   }
 
-  if (process.env.DATABASE_URL || process.env.EXPO_PUBLIC_DATABASE_URL) {
-    warnings.push('CRITICAL: Database connection string is exposed in environment variables!');
+  if (process.env.EXPO_PUBLIC_DATABASE_URL) {
+    warnings.push('CRITICAL: Database connection string is exposed in client environment variables!');
   }
 
-  if (__DEV__ && warnings.length > 0) {
+  if (warnings.length > 0) {
     warnings.forEach(w => console.error(`[SECRET_AUDIT_WARNING] ${w}`));
   }
 
@@ -36,10 +36,19 @@ export const auditEnvironmentSecrets = (): { safe: boolean; warnings: string[] }
 export const assertHttpsUrl = (url: string, serviceName: string = 'Service'): string => {
   if (!url) return url;
   
-  if (url.startsWith('http://') && !url.includes('localhost') && !url.includes('127.0.0.1')) {
-    const httpsUrl = url.replace('http://', 'https://');
-    console.warn(`[HTTPS Guard] Upgrade unencrypted endpoint for ${serviceName}: ${url} -> ${httpsUrl}`);
-    return httpsUrl;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+      throw new Error(`[HTTPS Guard] Insecure plain HTTP connection rejected for ${serviceName}: ${url}`);
+    }
+  } catch (err: any) {
+    if (err.message?.includes('[HTTPS Guard]')) {
+      throw err;
+    }
+    // Fallback string matching if URL parsing fails
+    if (url.startsWith('http://') && !url.startsWith('http://localhost') && !url.startsWith('http://127.0.0.1')) {
+      throw new Error(`[HTTPS Guard] Insecure plain HTTP connection rejected for ${serviceName}: ${url}`);
+    }
   }
   return url;
 };

@@ -7,22 +7,28 @@ interface AttemptRecord {
 
 const memoryStore: Record<string, AttemptRecord> = {};
 
+const normalizeKey = (key: string): string => {
+  return key.toLowerCase().trim().replace(/[^a-zA-Z0-9._-]/g, '_');
+};
+
 const getRecord = async (key: string): Promise<AttemptRecord> => {
+  const safeKey = normalizeKey(key);
   try {
-    const data = await SecureStore.getItemAsync(`rate_limit_${key}`);
+    const data = await SecureStore.getItemAsync(`rate_limit_${safeKey}`);
     if (data) {
       return JSON.parse(data);
     }
   } catch (err) {
     // Fallback to memory store if SecureStore fails
   }
-  return memoryStore[key] || { timestamps: [] };
+  return memoryStore[safeKey] || { timestamps: [] };
 };
 
 const saveRecord = async (key: string, record: AttemptRecord): Promise<void> => {
-  memoryStore[key] = record;
+  const safeKey = normalizeKey(key);
+  memoryStore[safeKey] = record;
   try {
-    await SecureStore.setItemAsync(`rate_limit_${key}`, JSON.stringify(record));
+    await SecureStore.setItemAsync(`rate_limit_${safeKey}`, JSON.stringify(record));
   } catch (err) {
     // Ignore secure store write failure
   }
@@ -30,10 +36,7 @@ const saveRecord = async (key: string, record: AttemptRecord): Promise<void> => 
 
 /**
  * Check if an action is allowed based on rate limiting rules.
- * @param actionKey Identifier for the rate limit target (e.g. `login_user@example.com`)
- * @param maxAttempts Maximum allowed failed attempts within the window
- * @param windowMs Window duration in milliseconds (e.g. 15 minutes = 900,000 ms)
- * @param lockoutMs Lockout period in milliseconds if max attempts are exceeded (e.g. 15 minutes)
+ * Read-only check: does NOT mutate or persist lockedUntil.
  */
 export const checkRateLimit = async (
   actionKey: string,
@@ -44,7 +47,7 @@ export const checkRateLimit = async (
   const now = Date.now();
   const record = await getRecord(actionKey);
 
-  // Check lockout
+  // Check active lockout
   if (record.lockedUntil && now < record.lockedUntil) {
     const retryAfterSeconds = Math.ceil((record.lockedUntil - now) / 1000);
     return {
@@ -58,9 +61,6 @@ export const checkRateLimit = async (
   const validTimestamps = record.timestamps.filter(ts => now - ts < windowMs);
 
   if (validTimestamps.length >= maxAttempts) {
-    record.lockedUntil = now + lockoutMs;
-    record.timestamps = validTimestamps;
-    await saveRecord(actionKey, record);
     const retryAfterSeconds = Math.ceil(lockoutMs / 1000);
     return {
       allowed: false,
@@ -77,7 +77,7 @@ export const checkRateLimit = async (
 };
 
 /**
- * Record a failed attempt for rate limiting.
+ * Record an attempt for rate limiting.
  */
 export const recordFailedAttempt = async (
   actionKey: string,
@@ -100,13 +100,16 @@ export const recordFailedAttempt = async (
   await saveRecord(actionKey, record);
 };
 
+export const recordAttempt = recordFailedAttempt;
+
 /**
  * Reset rate limit counter upon successful action (e.g., successful login).
  */
 export const resetRateLimit = async (actionKey: string): Promise<void> => {
-  delete memoryStore[actionKey];
+  const safeKey = normalizeKey(actionKey);
+  delete memoryStore[safeKey];
   try {
-    await SecureStore.deleteItemAsync(`rate_limit_${actionKey}`);
+    await SecureStore.deleteItemAsync(`rate_limit_${safeKey}`);
   } catch (err) {
     // Ignore error
   }

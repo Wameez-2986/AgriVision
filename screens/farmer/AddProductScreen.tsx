@@ -104,13 +104,15 @@ export const AddProductScreen = ({ navigation, route }: any) => {
 
     const sanitizedName = sanitizeTextInput(name, 100);
     const sanitizedLocation = sanitizeTextInput(locationStr, 150);
-    const sanitizedPhone = farmerPhone ? farmerPhone.replace(/\D/g, '') : '9999999999';
+    const sanitizedPhone = farmerPhone ? farmerPhone.replace(/\D/g, '') : '';
 
     // Map units to schema enum values
     let mappedUnit: 'Quintal' | 'Kg' | 'Tonne' | 'Litre' | 'Dozen' | 'Piece' = 'Kg';
     const lowerUnit = unit.toLowerCase();
     if (lowerUnit === 'kg') mappedUnit = 'Kg';
     else if (lowerUnit === 'quintal') mappedUnit = 'Quintal';
+    else if (lowerUnit === 'tonne' || lowerUnit === 'ton') mappedUnit = 'Tonne';
+    else if (lowerUnit === 'litre' || lowerUnit === 'liter' || lowerUnit === 'l') mappedUnit = 'Litre';
     else if (lowerUnit === 'dozen') mappedUnit = 'Dozen';
     else if (lowerUnit === 'piece') mappedUnit = 'Piece';
 
@@ -122,7 +124,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
       unit: mappedUnit,
       category: sanitizeTextInput(category, 50),
       location: sanitizedLocation,
-      farmerPhone: sanitizedPhone.length === 10 ? sanitizedPhone : '9999999999',
+      farmerPhone: sanitizedPhone,
     });
 
     if (!validationResult.success) {
@@ -139,7 +141,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         name: validatedData.name,
         price: validatedData.price,
         quantity: validatedData.quantity,
-        unit,
+        unit: mappedUnit,
         category: validatedData.category,
         location: validatedData.location,
         farmerPhone: validatedData.farmerPhone,
@@ -156,7 +158,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
           location: validatedData.location,
           category: validatedData.category,
           price: validatedData.price,
-          unit,
+          unit: mappedUnit,
         });
       }
       

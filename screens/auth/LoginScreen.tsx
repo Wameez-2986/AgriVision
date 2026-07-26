@@ -66,7 +66,7 @@ export const LoginScreen = ({ navigation }: any) => {
 
     // Bot Mitigation: Honeypot check
     if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'LoginForm')) {
-      Alert.alert(t('common.error'), 'Automated bot request rejected.');
+      Alert.alert(t('common.error'), t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
       return;
     }
 
@@ -186,7 +186,8 @@ export const LoginScreen = ({ navigation }: any) => {
               value={websiteUrl} 
               onChangeText={setWebsiteUrl} 
               autoCapitalize="none"
-              tabIndex={-1} 
+              accessible={false}
+              importantForAccessibility="no"
             />
 
             <InputField

@@ -158,7 +158,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (dbUser) {
       setDbLoading(true);
       try {
-        const response = await api.updateUserRole(dbUser.id, role);
+        const response = await api.updateUserRole(dbUser.id, role, dbUser.id);
         if (response.success) {
           setDbUser(response.user);
         }
@@ -171,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const isLoading = !authLoaded || (isSignedIn && !userLoaded) || dbLoading;
-  const token = sessionToken || (isSignedIn ? userId : null);
+  const token = sessionToken;
 
   return (
     <AuthContext.Provider 

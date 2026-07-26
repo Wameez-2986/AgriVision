@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { supabase } from './supabaseClient';
 import { newsService } from './newsService';
 import { securityAuditLogger } from '../utils/securityAuditLogger';
-import { assertHttpsUrl } from '../utils/securityConfig';
+import { assertHttpsUrl, sanitizeLog } from '../utils/securityConfig';
 import { abuseProtection } from '../utils/abuseProtection';
 import { validateImageUpload, productSchema, sanitizeTextInput } from '../utils/inputValidation';
 
@@ -36,13 +36,13 @@ const geocodeAddress = async (
 };
 
 export const api = {
-  getKyc: async (userId: string, requestingUserId?: string): Promise<Partial<KYCFormData> | null> => {
-    console.log(`GET /api/kyc?userId=${userId} (Supabase)`);
+  getKyc: async (userId: string, requestingUserId: string): Promise<Partial<KYCFormData> | null> => {
+    sanitizeLog('GET /api/kyc');
     await delay(500);
 
     // IDOR Check: Ensure requesting user matches target userId
-    if (requestingUserId && requestingUserId !== userId) {
-      console.warn(`[IDOR Guard] Blocked unauthorized KYC read. Requestor: ${requestingUserId}, Target: ${userId}`);
+    if (!requestingUserId || requestingUserId !== userId) {
+      sanitizeLog('[IDOR Guard] Blocked unauthorized KYC read.');
       throw new Error('Forbidden: Unauthorized access to user KYC record.');
     }
 
@@ -85,14 +85,14 @@ export const api = {
 
   submitKyc: async (
     data: KYCFormData & { userId: string },
-    requestingUserId?: string
+    requestingUserId: string
   ): Promise<{ success: boolean; message: string }> => {
-    console.log('POST /api/kyc (Supabase)', data);
+    sanitizeLog('POST /api/kyc');
     await delay(1000);
 
     // IDOR Check: Ensure submitting user matches data.userId
-    if (requestingUserId && requestingUserId !== data.userId) {
-      console.warn(`[IDOR Guard] Blocked unauthorized KYC submit. Requestor: ${requestingUserId}, Target: ${data.userId}`);
+    if (!requestingUserId || requestingUserId !== data.userId) {
+      sanitizeLog('[IDOR Guard] Blocked unauthorized KYC submit.');
       throw new Error('Forbidden: Unauthorized operation. You cannot submit KYC for another user.');
     }
 
@@ -171,9 +171,9 @@ export const api = {
 
   updateKyc: async (
     data: KYCFormData & { userId: string },
-    requestingUserId?: string
+    requestingUserId: string
   ): Promise<{ success: boolean; message: string }> => {
-    console.log('PUT /api/kyc (Supabase)', data);
+    sanitizeLog('PUT /api/kyc');
     return api.submitKyc(data, requestingUserId); // Reuses the upsert logic perfectly
   },
 
@@ -275,13 +275,13 @@ export const api = {
   updateUserRole: async (
     userId: string, 
     role: 'farmer' | 'buyer',
-    requestingUserId?: string
+    requestingUserId: string
   ): Promise<{ success: boolean; user: any }> => {
-    console.log(`Updating role to ${role} for user ${userId} (Supabase)`);
+    sanitizeLog('Updating user role');
 
     // IDOR Check: Ensure user matches requesting user
-    if (requestingUserId && requestingUserId !== userId) {
-      console.warn(`[IDOR Guard] Blocked unauthorized role update. Requestor: ${requestingUserId}, Target: ${userId}`);
+    if (!requestingUserId || requestingUserId !== userId) {
+      sanitizeLog('[IDOR Guard] Blocked unauthorized role update.');
       throw new Error('Forbidden: Unauthorized operation. You cannot change another user\'s role.');
     }
 
@@ -321,11 +321,11 @@ export const api = {
 
   // ---- REAL DATABASE APIS FOR PRODUCTS ----
   getProducts: async () => {
-    console.log('GET /api/products (Supabase)');
+    sanitizeLog('GET /api/products');
     const rateCheck = await abuseProtection.checkRateLimit('PUBLIC_API_SCRAPE', 'products_list');
     if (!rateCheck.allowed) {
-      console.warn('[Anti-Scrape Guard] Scrape rate limit exceeded on getProducts');
-      return [];
+      sanitizeLog('[Anti-Scrape Guard] Scrape rate limit exceeded on getProducts');
+      throw new Error('RATE_LIMIT_EXCEEDED: Product list request limit reached. Please try again later.');
     }
     await abuseProtection.recordAttempt('PUBLIC_API_SCRAPE', 'products_list');
 
@@ -726,13 +726,12 @@ export const api = {
 
   // ---- REAL DISEASE DETECTION API ----
   detectDisease: async (imageBase64: string) => {
-    console.log('POST /api/disease-detection (Plant.id API)');
+    sanitizeLog('POST /api/disease-detection');
     const rateCheck = await abuseProtection.checkRateLimit('AI_GENERATION', 'disease_detection');
     if (!rateCheck.allowed) {
       const minutes = Math.ceil(rateCheck.retryAfterSeconds / 60);
       throw new Error(`Plant Disease Detection rate limit reached (max 5 requests per 10 minutes). Please wait ${minutes} minute(s).`);
     }
-    await abuseProtection.recordAttempt('AI_GENERATION', 'disease_detection');
 
     try {
       const apiKey = process.env.EXPO_PUBLIC_DISEASE_DETECTION_KEY;
@@ -751,6 +750,11 @@ export const api = {
         }),
       });
 
+      if (!response.ok) {
+        throw new Error(`Disease API error: ${response.status}`);
+      }
+
+      await abuseProtection.recordAttempt('AI_GENERATION', 'disease_detection');
       const data = await response.json();
       
       if (!data.health_assessment || !data.health_assessment.diseases) {

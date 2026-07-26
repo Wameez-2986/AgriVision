@@ -45,9 +45,20 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
     }
 
     if (!passwordValidation.isValid) {
+      const translatedErrors = passwordValidation.errors.map(errKey =>
+        t(errKey, {
+          defaultValue:
+            errKey === 'validation.password_empty' ? 'Password cannot be empty.' :
+            errKey === 'validation.password_length' ? 'Password must be at least 8 characters long.' :
+            errKey === 'validation.password_uppercase' ? 'Password must contain at least one uppercase letter.' :
+            errKey === 'validation.password_lowercase' ? 'Password must contain at least one lowercase letter.' :
+            errKey === 'validation.password_number' ? 'Password must contain at least one number.' :
+            errKey === 'validation.password_special' ? 'Password must contain at least one special character.' : errKey
+        })
+      );
       Alert.alert(
         t('common.error'),
-        `New password does not meet security requirements:\n• ${passwordValidation.errors.join('\n• ')}`
+        `${t('validation.password_requirements', { defaultValue: 'New password does not meet security requirements:' })}\n• ${translatedErrors.join('\n• ')}`
       );
       return;
     }
@@ -60,7 +71,10 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
       Alert.alert(
         t('common.error'),
-        `Too many invalid reset code attempts. Please wait ${minutes} minute(s) before trying again.`
+        t('auth.tooManyResetAttempts', {
+          defaultValue: `Too many invalid reset code attempts. Please wait ${minutes} minute(s) before trying again.`,
+          minutes
+        })
       );
       return;
     }
@@ -169,7 +183,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             {password.length > 0 && (
               <View style={styles.strengthContainer}>
                 <Text style={styles.strengthLabel}>
-                  Strength: <Text style={{ fontWeight: '700' }}>{passwordValidation.strengthLabel}</Text>
+                  {t('auth.passwordStrength', { defaultValue: 'Strength:' })} <Text style={{ fontWeight: '700' }}>{t(`auth.strength_${passwordValidation.strengthLabel.toLowerCase().replace(/\s+/g, '_')}`, { defaultValue: passwordValidation.strengthLabel })}</Text>
                 </Text>
               </View>
             )}

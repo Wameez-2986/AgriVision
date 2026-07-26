@@ -79,10 +79,10 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
 
     if (dbError) {
       console.warn('Supabase token registration warning:', dbError.message);
-    } else {
-      console.log('Push token registered:', token);
+      return null;
     }
 
+    console.log('Push token registered:', token);
     return token;
   } catch (err) {
     console.warn('Failed to register for push notifications:', err);

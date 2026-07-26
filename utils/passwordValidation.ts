@@ -1,7 +1,7 @@
 export interface PasswordValidationResult {
   isValid: boolean;
   errors: string[];
-  score: number; // 0 to 4
+  score: number; // 0 to 5
   strengthLabel: 'Weak' | 'Medium' | 'Strong' | 'Very Strong';
 }
 
@@ -12,44 +12,46 @@ export const validatePassword = (password: string): PasswordValidationResult => 
   if (!password) {
     return {
       isValid: false,
-      errors: ['Password cannot be empty.'],
+      errors: ['validation.password_empty'],
       score: 0,
       strengthLabel: 'Weak',
     };
   }
 
   if (password.length < 8) {
-    errors.push('Password must be at least 8 characters long.');
+    errors.push('validation.password_length');
   } else {
     score += 1;
   }
 
   if (!/[A-Z]/.test(password)) {
-    errors.push('Password must contain at least one uppercase letter.');
+    errors.push('validation.password_uppercase');
   } else {
     score += 1;
   }
 
   if (!/[a-z]/.test(password)) {
-    errors.push('Password must contain at least one lowercase letter.');
+    errors.push('validation.password_lowercase');
+  } else {
+    score += 1;
   }
 
   if (!/[0-9]/.test(password)) {
-    errors.push('Password must contain at least one number.');
+    errors.push('validation.password_number');
   } else {
     score += 1;
   }
 
   if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-    errors.push('Password must contain at least one special character (!@#$%^&*...).');
+    errors.push('validation.password_special');
   } else {
     score += 1;
   }
 
   let strengthLabel: 'Weak' | 'Medium' | 'Strong' | 'Very Strong' = 'Weak';
-  if (score === 2) strengthLabel = 'Medium';
-  if (score === 3) strengthLabel = 'Strong';
-  if (score === 4) strengthLabel = 'Very Strong';
+  if (score === 3) strengthLabel = 'Medium';
+  if (score === 4) strengthLabel = 'Strong';
+  if (score === 5) strengthLabel = 'Very Strong';
 
   return {
     isValid: errors.length === 0,

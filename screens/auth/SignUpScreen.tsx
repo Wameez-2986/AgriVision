@@ -18,7 +18,7 @@ import { InputField } from '../../components/InputField';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
 import { validatePassword } from '../../utils/passwordValidation';
-import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils/rateLimiter';
+import { checkRateLimit, recordFailedAttempt, recordAttempt, resetRateLimit } from '../../utils/rateLimiter';
 import { sanitizeLog, maskEmail } from '../../utils/securityConfig';
 import { abuseProtection } from '../../utils/abuseProtection';
 
@@ -52,7 +52,7 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     // Bot Mitigation: Honeypot check
     if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'SignUpForm')) {
-      Alert.alert(t('common.error'), 'Automated bot request rejected.');
+      Alert.alert(t('common.error'), t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
       return;
     }
 
@@ -69,26 +69,40 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     // Strict Password Policy Validation
     if (!passwordValidation.isValid) {
+      const translatedErrors = passwordValidation.errors.map(errKey =>
+        t(errKey, {
+          defaultValue:
+            errKey === 'validation.password_empty' ? 'Password cannot be empty.' :
+            errKey === 'validation.password_length' ? 'Password must be at least 8 characters long.' :
+            errKey === 'validation.password_uppercase' ? 'Password must contain at least one uppercase letter.' :
+            errKey === 'validation.password_lowercase' ? 'Password must contain at least one lowercase letter.' :
+            errKey === 'validation.password_number' ? 'Password must contain at least one number.' :
+            errKey === 'validation.password_special' ? 'Password must contain at least one special character.' : errKey
+        })
+      );
       Alert.alert(
         t('common.error'),
-        `Password does not meet security requirements:\n• ${passwordValidation.errors.join('\n• ')}`
+        `${t('validation.password_requirements', { defaultValue: 'Password does not meet security requirements:' })}\n• ${translatedErrors.join('\n• ')}`
       );
       return;
     }
 
-    // Rate limit signup requests
-    const rateLimitKey = `signup_${trimmedEmail}`;
-    const rateLimit = await checkRateLimit(rateLimitKey, 3, 15 * 60 * 1000, 15 * 60 * 1000);
+    // Rate limit signup requests using ACCOUNT_CREATION bucket
+    const rateLimit = await abuseProtection.checkRateLimit('ACCOUNT_CREATION', 'device_signup');
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
       Alert.alert(
         t('common.error'),
-        `Too many registration attempts for this email. Please try again in ${minutes} minute(s).`
+        t('auth.tooManySignupAttempts', {
+          defaultValue: `Too many registration attempts. Please try again in ${minutes} minute(s).`,
+          minutes
+        })
       );
       return;
     }
 
     setLoading(true);
+    await abuseProtection.recordAttempt('ACCOUNT_CREATION', 'device_signup');
     try {
       const { error } = await signUp.password({
         emailAddress: trimmedEmail,
@@ -103,7 +117,6 @@ export const SignUpScreen = ({ navigation }: any) => {
       setPassword(''); // Clear plaintext password from state
       setConfirmPassword('');
     } catch (err: any) {
-      await recordFailedAttempt(rateLimitKey);
       sanitizeLog('Sign-Up Error', err);
       const errMsg = getLocalizedError(err, 'auth.signUpFailed', 'Failed to sign up.');
       Alert.alert(t('common.error'), errMsg);
@@ -151,7 +164,10 @@ export const SignUpScreen = ({ navigation }: any) => {
         });
       } else {
         await recordFailedAttempt(rateLimitKey);
-        sanitizeLog('Verification succeeded but sign up state incomplete', signUp);
+        sanitizeLog('Verification succeeded but sign up state incomplete', {
+          status: signUp.status,
+          missingFields: signUp.missingFields,
+        });
         Alert.alert(t('common.error'), t('auth.signUpIncomplete', { defaultValue: 'Sign-up status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
@@ -181,8 +197,8 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     setLoading(true);
     try {
+      await recordAttempt(rateLimitKey); // Track resend count before API call
       await signUp.verifications.sendEmailCode();
-      await recordFailedAttempt(rateLimitKey); // Track resend count
       Alert.alert(
         t('auth.codeSent', { defaultValue: 'Code Sent' }), 
         t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' })
@@ -329,7 +345,7 @@ export const SignUpScreen = ({ navigation }: any) => {
             {password.length > 0 && (
               <View style={styles.strengthContainer}>
                 <Text style={styles.strengthLabel}>
-                  Strength: <Text style={{ fontWeight: '700' }}>{passwordValidation.strengthLabel}</Text>
+                  {t('auth.passwordStrength', { defaultValue: 'Strength:' })} <Text style={{ fontWeight: '700' }}>{t(`auth.strength_${passwordValidation.strengthLabel.toLowerCase().replace(/\s+/g, '_')}`, { defaultValue: passwordValidation.strengthLabel })}</Text>
                 </Text>
               </View>
             )}

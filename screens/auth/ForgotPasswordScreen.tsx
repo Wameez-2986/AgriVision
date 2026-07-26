@@ -48,12 +48,13 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
     setLoading(true);
     try {
+      await recordFailedAttempt(rateLimitKey); // Increment request count before API call
+
       await signIn.create({
         identifier: trimmedEmail,
       });
 
       await signIn.resetPasswordEmailCode.sendCode();
-      await recordFailedAttempt(rateLimitKey); // Increment request count
 
       Alert.alert(
         t('auth.codeSent', { defaultValue: 'Code Sent' }), 

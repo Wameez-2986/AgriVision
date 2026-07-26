@@ -86,7 +86,7 @@ export const useFarmersWithLocation = () => {
 export const useAddProduct = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ data, requestingFarmerId }: { data: any; requestingFarmerId?: string }) => 
+    mutationFn: ({ data, requestingFarmerId }: { data: any; requestingFarmerId: string }) => 
       api.submitProduct(data, requestingFarmerId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -97,7 +97,7 @@ export const useAddProduct = () => {
 export const useDeleteProduct = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, requestingFarmerId }: { id: string; requestingFarmerId?: string }) => 
+    mutationFn: ({ id, requestingFarmerId }: { id: string; requestingFarmerId: string }) => 
       api.deleteProduct(id, requestingFarmerId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -108,7 +108,7 @@ export const useDeleteProduct = () => {
 export const useToggleProduct = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, requestingFarmerId }: { id: string; requestingFarmerId?: string }) => 
+    mutationFn: ({ id, requestingFarmerId }: { id: string; requestingFarmerId: string }) => 
       api.toggleProductStatus(id, requestingFarmerId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });

@@ -32,7 +32,7 @@ export const aiInsightService = {
     }
 
     // Abuse Protection: Check rate limit for AI generation requests
-    const rateCheck = await abuseProtection.checkRateLimit('AI_GENERATION', commodity);
+    const rateCheck = await abuseProtection.checkRateLimit('AI_GENERATION', 'user_device');
     if (!rateCheck.allowed) {
       const minutes = Math.ceil(rateCheck.retryAfterSeconds / 60);
       return [
@@ -40,8 +40,6 @@ export const aiInsightService = {
         `Please wait ${minutes} minute(s) before requesting new AI market analysis.`
       ];
     }
-
-    await abuseProtection.recordAttempt('AI_GENERATION', commodity);
 
     // Filter records for this commodity
     const cropRecords = records.filter(r => r.commodity.toLowerCase() === commodity.toLowerCase());
@@ -118,6 +116,8 @@ export const aiInsightService = {
       if (!response.ok) {
         throw new Error(`HTTP error ${response.status}`);
       }
+
+      await abuseProtection.recordAttempt('AI_GENERATION', 'user_device');
 
       const data = await response.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;

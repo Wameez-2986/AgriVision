@@ -97,7 +97,7 @@ export const abuseProtection = {
         'SECURITY_VIOLATION',
         'CRITICAL',
         `Automated bot activity detected via honeypot trap in ${formName}`,
-        { honeypotValue }
+        { honeypotLength: honeypotValue.trim().length }
       );
       return true;
     }

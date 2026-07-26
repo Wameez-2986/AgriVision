@@ -150,7 +150,8 @@ class SecurityAuditLogger {
       const sensitiveKeys = ['password', 'token', 'secret', 'apiKey', 'code', 'authorization', 'cookie'];
       
       for (const key of Object.keys(sanitized)) {
-        if (sensitiveKeys.some(sk => key.toLowerCase().includes(sk))) {
+        const lowerKey = key.toLowerCase();
+        if (sensitiveKeys.some(sk => lowerKey === sk.toLowerCase() || lowerKey.endsWith(`_${sk.toLowerCase()}`) || lowerKey.endsWith(`-${sk.toLowerCase()}`))) {
           sanitized[key] = '***REDACTED***';
         }
       }

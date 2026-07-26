@@ -53,7 +53,7 @@ export const validateImageUpload = (
       'SECURITY_VIOLATION',
       'CRITICAL',
       'Path traversal attempt detected in image upload URL',
-      { fileUriOrBase64 }
+      { fileUriPrefix: fileUriOrBase64.substring(0, 50) }
     );
     return { isValid: false, error: 'Invalid file path.' };
   }
@@ -78,7 +78,6 @@ export const validateImageUpload = (
     fileUriOrBase64.startsWith('file://') || 
     fileUriOrBase64.startsWith('ph://') || 
     fileUriOrBase64.startsWith('content://') ||
-    fileUriOrBase64.startsWith('http://') ||
     fileUriOrBase64.startsWith('https://');
 
   if (!isAllowedScheme) {
