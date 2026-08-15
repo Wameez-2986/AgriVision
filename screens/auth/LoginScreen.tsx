@@ -42,7 +42,7 @@ export const LoginScreen = ({ navigation }: any) => {
     setGoogleLoading(true);
     try {
       const { createdSessionId, setActive } = await startOAuthFlow({
-        redirectUrl: Linking.createURL('/oauth-redirect', { scheme: 'kisanseva' }),
+        redirectUrl: Linking.createURL('/oauth-redirect', { scheme: 'agrivision' }),
       });
 
       if (createdSessionId && setActive) {
@@ -147,7 +147,7 @@ export const LoginScreen = ({ navigation }: any) => {
                 resizeMode="contain"
               />
             </View>
-            <Text style={styles.appName}>KisanSeva</Text>
+            <Text style={styles.appName}>AgriVision</Text>
             <Text style={styles.subtext}>{t('auth.tagline', { defaultValue: 'Kisan ki Seva, Hamare Haath' })}</Text>
           </View>
 

@@ -29,7 +29,7 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
       setError(true);
       Alert.alert(
         t('kyc.confirmTitle', { defaultValue: 'Agreement Required' }),
-        t('auth.termsError', { defaultValue: "You must read and agree to KisanSeva's Terms of Use and Privacy Policy to continue." }),
+        t('auth.termsError', { defaultValue: "You must read and agree to AgriVision's Terms of Use and Privacy Policy to continue." }),
         [{ text: t('common.ok') }]
       );
       return;

@@ -122,3 +122,40 @@ export const productSchema = z.object({
 });
 
 export type ProductFormData = z.infer<typeof productSchema>;
+
+/**
+ * Strict Zod Validation Schema for Order Placement
+ */
+export const orderSchema = z.object({
+  productId: z.string().min(1, 'Product ID is required.'),
+  farmerId: z.string().min(1, 'Farmer ID is required.'),
+  quantity: z.number().positive('Quantity must be greater than zero.'),
+  totalPrice: z.number().positive('Total price must be positive.'),
+  deliveryAddress: z.string()
+    .min(5, 'Delivery address must be at least 5 characters long.')
+    .max(300, 'Delivery address cannot exceed 300 characters.')
+    .transform(val => sanitizeTextInput(val, 300)),
+});
+
+export type OrderFormData = z.infer<typeof orderSchema>;
+
+/**
+ * Strict Zod Validation Schema for Chat Messages
+ */
+export const messageSchema = z.object({
+  receiverId: z.string().min(1, 'Receiver ID is required.'),
+  content: z.string()
+    .min(1, 'Message content cannot be empty.')
+    .max(1000, 'Message cannot exceed 1000 characters.')
+    .transform(val => sanitizeTextInput(val, 1000)),
+});
+
+export type MessageFormData = z.infer<typeof messageSchema>;
+
+/**
+ * Strict Zod Validation Schema for User Role Selection
+ */
+export const roleSchema = z.object({
+  role: z.enum(['farmer', 'buyer']),
+  userId: z.string().min(1, 'User ID is required.'),
+});

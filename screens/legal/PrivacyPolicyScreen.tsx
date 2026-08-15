@@ -92,7 +92,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
       id: '3',
       title: t('legal.sec3Title', { defaultValue: '3. Data Usage & Purpose' }),
       icon: <FileText size={20} color={Colors.primary} />,
-      summary: t('legal.sec3Summary', { defaultValue: 'How Kisan Seva processes and applies your details.' }),
+      summary: t('legal.sec3Summary', { defaultValue: 'How AgriVision processes and applies your details.' }),
       content: [
         t('legal.sec3Bullet1', { defaultValue: '• Establishing verification credentials in the farming marketplace to protect buyers and sellers from fraud.' }),
         t('legal.sec3Bullet2', { defaultValue: '• Sharing phone numbers of listing farmers with buyers to facilitate trade discussions and negotiations.' }),
@@ -130,7 +130,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
       summary: t('legal.sec6Summary', { defaultValue: 'Grievance officer contact and legal dispute information.' }),
       content: [
         t('legal.sec6Bullet1', { defaultValue: '• We act as a Data Fiduciary under the Digital Personal Data Protection Act (DPDPA), 2023.' }),
-        t('legal.sec6Bullet2', { defaultValue: '• For privacy questions or issues, email our Grievance Officer at support@kisanseva.in.' }),
+        t('legal.sec6Bullet2', { defaultValue: '• For privacy questions or issues, email our Grievance Officer at support@agrivision.in.' }),
         t('legal.sec6Bullet3', { defaultValue: '• Grievance inquiries are acknowledged within 36 hours and resolved inside 30 days.' })
       ]
     }

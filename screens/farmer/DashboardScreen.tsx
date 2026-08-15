@@ -1,7 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { 
+  ShoppingCart, 
+  Building2, 
+  Sun, 
+  Newspaper, 
+  Scan, 
+  Box, 
+  TrendingUp 
+} from 'lucide-react-native';
 import { Colors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useWeather } from '../../hooks/useQueries';
@@ -9,13 +17,13 @@ import { WeatherIcon } from '../../components/WeatherCard';
 import { useTranslation } from 'react-i18next';
 
 const DASHBOARD_MENU = [
-  { id: '1', titleKey: 'dashboard.marketplace', icon: 'cart-outline', screen: 'Market' },
-  { id: '2', titleKey: 'dashboard.subsidies', icon: 'business-outline', screen: 'Subsidies' },
-  { id: '3', titleKey: 'dashboard.weather', icon: 'partly-sunny-outline', screen: 'Weather' },
-  { id: '4', titleKey: 'dashboard.agriNews', icon: 'newspaper-outline', screen: 'News' },
-  { id: '5', titleKey: 'dashboard.diseaseDetection', icon: 'scan-outline', screen: 'DiseaseDetection' },
-  { id: '6', titleKey: 'dashboard.myProducts', icon: 'cube-outline', screen: 'MyProducts' },
-  { id: '7', titleKey: 'dashboard.marketIntelligence', icon: 'trending-up-outline', screen: 'MarketIntelligence' },
+  { id: '1', titleKey: 'dashboard.marketplace', icon: ShoppingCart, screen: 'Market' },
+  { id: '2', titleKey: 'dashboard.subsidies', icon: Building2, screen: 'Subsidies' },
+  { id: '3', titleKey: 'dashboard.weather', icon: Sun, screen: 'Weather' },
+  { id: '4', titleKey: 'dashboard.agriNews', icon: Newspaper, screen: 'News' },
+  { id: '5', titleKey: 'dashboard.diseaseDetection', icon: Scan, screen: 'DiseaseDetection' },
+  { id: '6', titleKey: 'dashboard.myProducts', icon: Box, screen: 'MyProducts' },
+  { id: '7', titleKey: 'dashboard.marketIntelligence', icon: TrendingUp, screen: 'MarketIntelligence' },
 ];
 
 export const DashboardScreen = ({ navigation }: any) => {
@@ -23,17 +31,20 @@ export const DashboardScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
   const { data: weatherData, isLoading: isWeatherLoading } = useWeather(21.2514, 81.6296); // Raipur coords
 
-  const renderCard = ({ item }: { item: typeof DASHBOARD_MENU[0] }) => (
-    <TouchableOpacity 
-      style={styles.card} 
-      onPress={() => navigation.navigate(item.screen)}
-    >
-      <View style={styles.iconContainer}>
-        <Ionicons name={item.icon as any} size={32} color={Colors.primary} />
-      </View>
-      <Text style={styles.cardTitle}>{t(item.titleKey)}</Text>
-    </TouchableOpacity>
-  );
+  const renderCard = ({ item }: { item: typeof DASHBOARD_MENU[0] }) => {
+    const IconComponent = item.icon;
+    return (
+      <TouchableOpacity 
+        style={styles.card} 
+        onPress={() => navigation.navigate(item.screen)}
+      >
+        <View style={styles.iconContainer}>
+          <IconComponent size={32} color={Colors.primary} />
+        </View>
+        <Text style={styles.cardTitle}>{t(item.titleKey)}</Text>
+      </TouchableOpacity>
+    );
+  };
 
   const currentWeather = weatherData?.current;
 

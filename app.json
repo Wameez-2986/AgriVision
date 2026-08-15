@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Kisan Seva",
-    "slug": "kisan-seva",
-    "scheme": "kisanseva",
+    "name": "AgriVision",
+    "slug": "agrivision",
+    "scheme": "agrivision",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
@@ -11,11 +11,11 @@
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#2E7D32"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kisanseva.app",
+      "bundleIdentifier": "com.agrivision.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
@@ -24,7 +24,7 @@
       }
     },
     "android": {
-      "package": "com.kisanseva.app",
+      "package": "com.agrivision.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#2E7D32"

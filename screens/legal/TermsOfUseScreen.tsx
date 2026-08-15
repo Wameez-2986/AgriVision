@@ -45,13 +45,13 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
             <View style={styles.introCard}>
               <BookOpen size={24} color={Colors.primary} />
               <Text style={styles.introText}>
-                {t('legal.termsIntro', { defaultValue: 'Kisan Seva operates a platform designed to connect agricultural producers with commercial buyers in India.' })}
+                {t('legal.termsIntro', { defaultValue: 'AgriVision operates a platform designed to connect agricultural producers with commercial buyers in India.' })}
               </Text>
             </View>
 
             <Text style={styles.subHeading}>{t('legal.generalSub1', { defaultValue: '1. User Eligibility' })}</Text>
             <Text style={styles.paragraph}>
-              {t('legal.generalText1', { defaultValue: 'You must be at least 18 years old and hold the legal capacity to enter into binding agreements under Indian law. By using Kisan Seva, you represent and warrant that you meet these eligibility requirements.' })}
+              {t('legal.generalText1', { defaultValue: 'You must be at least 18 years old and hold the legal capacity to enter into binding agreements under Indian law. By using AgriVision, you represent and warrant that you meet these eligibility requirements.' })}
             </Text>
 
             <Text style={styles.subHeading}>{t('legal.generalSub2', { defaultValue: '2. Authentication & Security' })}</Text>
@@ -91,7 +91,7 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
           <View style={styles.tabContent}>
             <Text style={styles.subHeading}>{t('legal.buyerSub1', { defaultValue: '1. Fair and Ethical Trade' })}</Text>
             <Text style={styles.paragraph}>
-              {t('legal.buyerText1', { defaultValue: 'Buyers registered on Kisan Seva are expected to support rural ecosystems through fair and transparent trading practices.' })}
+              {t('legal.buyerText1', { defaultValue: 'Buyers registered on AgriVision are expected to support rural ecosystems through fair and transparent trading practices.' })}
             </Text>
 
             <Text style={styles.subHeading}>{t('legal.buyerSub2', { defaultValue: '2. Data Privacy Constraints' })}</Text>
@@ -119,13 +119,13 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
 
             <Text style={styles.subHeading}>{t('legal.disclaimerSub1', { defaultValue: '1. Platform Role & Transaction Disclaimer' })}</Text>
             <Text style={styles.paragraph}>
-              {t('legal.disclaimerText1', { defaultValue: 'Kisan Seva acts strictly as a neutral classifieds matchmaking engine. We do not act as an escrow agent, agricultural inspector, broker, or transaction insurer. We make no representations regarding the quality, biological safety, weights, or merchantability of listed crops.' })}
+              {t('legal.disclaimerText1', { defaultValue: 'AgriVision acts strictly as a neutral classifieds matchmaking engine. We do not act as an escrow agent, agricultural inspector, broker, or transaction insurer. We make no representations regarding the quality, biological safety, weights, or merchantability of listed crops.' })}
             </Text>
 
             <Text style={styles.subHeading}>{t('legal.disclaimerSub2', { defaultValue: '2. Advisory Limitations' })}</Text>
             <Text style={styles.bulletItem}>• **{t('legal.weatherForecaster', { defaultValue: 'Weather Forecaster' })}:** {t('legal.disclaimerBullet2_1', { defaultValue: 'Forecasts are supplied by OpenWeather API. We are not responsible for deviations, sudden storms, or incorrect data readings.' })}</Text>
             <Text style={styles.bulletItem}>• **{t('legal.aiDiagnostics', { defaultValue: 'AI Disease Diagnostics' })}:** {t('legal.disclaimerBullet2_2', { defaultValue: 'Crop scans are mathematical probabilities generated using Plant.id. They are not professional agronomic certifications. Always verify chemical or biological treatment recipes with certified agricultural extensions before execution.' })}</Text>
-            <Text style={styles.bulletItem}>• **{t('legal.noCropLiability', { defaultValue: 'No Crop Liability' })}:** {t('legal.disclaimerBullet2_3', { defaultValue: 'Kisan Seva is NOT liable for any crop death, yield failure, financial trading loss, or direct/indirect damages arising from reliance on platform services.' })}</Text>
+            <Text style={styles.bulletItem}>• **{t('legal.noCropLiability', { defaultValue: 'No Crop Liability' })}:** {t('legal.disclaimerBullet2_3', { defaultValue: 'AgriVision is NOT liable for any crop death, yield failure, financial trading loss, or direct/indirect damages arising from reliance on platform services.' })}</Text>
 
             <Text style={styles.subHeading}>{t('legal.disclaimerSub3', { defaultValue: '3. Jurisdiction & Governing Law' })}</Text>
             <Text style={styles.paragraph}>
@@ -187,7 +187,7 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
         <View style={styles.acceptanceCard}>
           <Text style={styles.acceptanceTitle}>{t('legal.agreementAndCompliance', { defaultValue: 'Agreement and Compliance' })}</Text>
           <Text style={styles.acceptanceDesc}>
-            {t('legal.termsAcceptanceDesc', { defaultValue: 'By utilizing the Kisan Seva application, you fully acknowledge, understand, and agree to follow these Terms.' })}
+            {t('legal.termsAcceptanceDesc', { defaultValue: 'By utilizing the AgriVision application, you fully acknowledge, understand, and agree to follow these Terms.' })}
           </Text>
           <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: May 30, 2026' })}</Text>
         </View>

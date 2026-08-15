@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import './i18n'; // Import i18n before everything else
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -10,7 +11,6 @@ import { Home, ShoppingBag, Users, User, Newspaper, MapPin } from 'lucide-react-
 import { useTranslation } from 'react-i18next';
 
 // Screens
-import { SplashScreen } from './screens/SplashScreen';
 import { RoleSelectionScreen } from './screens/auth/RoleSelectionScreen';
 import { LoginScreen } from './screens/auth/LoginScreen';
 import { SignUpScreen } from './screens/auth/SignUpScreen';
@@ -168,7 +168,11 @@ const RootNavigator = () => {
   const { user, isLoading, token } = useAuth();
 
   if (isLoading) {
-    return <SplashScreen />;
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF' }}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
   }
 
   return (

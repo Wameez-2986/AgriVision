@@ -1,7 +1,7 @@
-# Privacy Policy for Kisan Seva
+# Privacy Policy for AgriVision
 **Last Updated: May 30, 2026**
 
-Kisan Seva ("we," "our," or "us") is dedicated to protecting the privacy of our users. This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our mobile application ("Kisan Seva" or "App"). 
+AgriVision ("we," "our," or "us") is dedicated to protecting the privacy of our users. This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our mobile application ("AgriVision" or "App"). 
 
 By using the App, you consent to the data practices described in this policy. If you do not agree with any terms in this Privacy Policy, please do not use the App.
 
@@ -32,7 +32,7 @@ To provide our agricultural marketplace and advisory services, we collect variou
 - **Product Listings:** Crop details listed for sale, including name, category, price, quantity, unit of measurement, and agricultural location.
 
 ### C. Device Permissions and Sensitive Data
-Kisan Seva requests specific device permissions to enable core features:
+AgriVision requests specific device permissions to enable core features:
 1. **Location Services (GPS):** We collect your latitude and longitude coordinates. This is required to deliver real-time, localized weather forecasting and advisory notifications.
 2. **Camera Access:** We request camera access to enable:
    - Capturing photos of crops to list in the marketplace.
@@ -85,7 +85,7 @@ Under the DPDPA 2023, you hold the following rights:
 
 ## 6. Children's Privacy
 
-Kisan Seva is strictly intended for users who are at least 18 years of age. We do not knowingly collect or solicit personal information from anyone under 18. If we discover a minor has registered, we will take immediate steps to delete their account.
+AgriVision is strictly intended for users who are at least 18 years of age. We do not knowingly collect or solicit personal information from anyone under 18. If we discover a minor has registered, we will take immediate steps to delete their account.
 
 ---
 
@@ -93,7 +93,7 @@ Kisan Seva is strictly intended for users who are at least 18 years of age. We d
 
 If you have questions about this Privacy Policy, wish to exercise your rights, or have a grievance regarding your data, please contact our designated Grievance Officer:
 
-**Grievance Officer, Kisan Seva**  
-Email: `support@kisanseva.in`  
+**Grievance Officer, AgriVision**  
+Email: `support@agrivision.in`  
 Address: Agricultural Tech Park, Raipur, Chhattisgarh, India  
 *Note: Grievances will be acknowledged within 36 hours and resolved in accordance with statutory guidelines.*

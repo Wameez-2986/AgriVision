@@ -8,7 +8,7 @@ import hi from './locales/hi.json';
 import te from './locales/te.json';
 import ta from './locales/ta.json';
 
-const LANGUAGE_KEY = 'kisan_seva_language';
+const LANGUAGE_KEY = 'agrivision_language';
 
 const resources = {
   en: { translation: en },

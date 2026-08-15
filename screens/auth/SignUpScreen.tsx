@@ -309,7 +309,7 @@ export const SignUpScreen = ({ navigation }: any) => {
               />
             </View>
             <Text style={styles.appName}>{t('auth.createAccount', { defaultValue: 'Create Account' })}</Text>
-            <Text style={styles.subtext}>{t('auth.signUpDesc', { defaultValue: 'Join KisanSeva for direct market access' })}</Text>
+            <Text style={styles.subtext}>{t('auth.signUpDesc', { defaultValue: 'Join AgriVision for direct market access' })}</Text>
           </View>
 
           <View style={styles.form}>

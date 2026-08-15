@@ -28,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 
 export const KYCForm = ({ navigation, route }: any) => {
   const { t } = useTranslation();
-  const { refreshUser, user } = useAuth();
+  const { refreshUser, user, clearRole } = useAuth();
   const phone = route?.params?.phone || user?.phoneNumber || '';
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
@@ -74,9 +74,13 @@ export const KYCForm = ({ navigation, route }: any) => {
     setCurrentStep(prev => Math.min(prev + 1, 4));
   };
 
-  const prevStep = () => {
+  const prevStep = async () => {
     if (currentStep === 1) {
-      navigation.goBack();
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        await clearRole();
+      }
     } else {
       setCurrentStep(prev => Math.max(prev - 1, 1));
     }
@@ -454,7 +458,7 @@ export const KYCForm = ({ navigation, route }: any) => {
           ) : (
             <TouchableOpacity 
               style={[styles.submitButton, submitting && styles.disabledButton]} 
-              onPress={handleSubmit(onSubmit, (errors) => {
+              onPress={handleSubmit(onSubmit, (errors: any) => {
                 console.log('Validation Errors:', errors);
                 let errorMsg = t('validation.fill_required', { defaultValue: 'Please fill all required fields.' });
                 

@@ -23,7 +23,7 @@ const geocodeAddress = async (
     const q = encodeURIComponent(`${district}, ${state}, India`);
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`,
-      { headers: { 'User-Agent': 'KisanSeva/1.0 (com.kisanseva.app)' } }
+      { headers: { 'User-Agent': 'AgriVision/1.0 (com.agrivision.app)' } }
     );
     const data = await res.json();
     if (Array.isArray(data) && data.length > 0) {
@@ -274,7 +274,7 @@ export const api = {
 
   updateUserRole: async (
     userId: string, 
-    role: 'farmer' | 'buyer',
+    role: 'farmer' | 'buyer' | null,
     requestingUserId: string
   ): Promise<{ success: boolean; user: any }> => {
     sanitizeLog('Updating user role');
@@ -289,7 +289,7 @@ export const api = {
       const { data: user, error } = await supabase
         .from('users')
         .update({
-          role: role.toUpperCase(),
+          role: role ? role.toUpperCase() : null,
           updated_at: new Date().toISOString()
         })
         .eq('id', userId)
@@ -414,7 +414,7 @@ export const api = {
       const fileName = `${Math.random().toString(36).substring(2)}-product.jpg`;
 
       const { data, error } = await supabase.storage
-        .from('kisan-seva-images')
+        .from('agrivision-images')
         .upload(fileName, arrayBuffer, {
           contentType: 'image/jpeg',
           upsert: true
@@ -423,7 +423,7 @@ export const api = {
       if (error) throw error;
 
       const { data: publicUrlData } = supabase.storage
-        .from('kisan-seva-images')
+        .from('agrivision-images')
         .getPublicUrl(fileName);
 
       return publicUrlData.publicUrl;

@@ -32,7 +32,7 @@ export const marketService = {
       const query = encodeURIComponent(`${market}, ${district}, ${state}, India`);
       const response = await fetch(
         `https://nominatim.openstreetmap.org/search?q=${query}&format=json&limit=1`,
-        { headers: { 'User-Agent': 'KisanSeva/1.0 (com.kisanseva.app)' } }
+        { headers: { 'User-Agent': 'AgriVision/1.0 (com.agrivision.app)' } }
       );
 
       // Guard against HTML error pages (rate-limit / ToS block) before calling .json()

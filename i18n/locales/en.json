@@ -58,7 +58,7 @@
     "securedText": "Your account is secured with biometric & OTP encryption.",
     "changeLangTitle": "Select Language",
     "logoutConfirmTitle": "Log Out",
-    "logoutConfirmMessage": "Are you sure you want to log out of KisanSeva?",
+    "logoutConfirmMessage": "Are you sure you want to log out of AgriVision?",
     "valuedUser": "Valued User",
     "roles": {
       "farmer": "Farmer",
@@ -66,12 +66,12 @@
     }
   },
   "auth": {
-    "login": "Login to Kisan Seva",
+    "login": "Login to AgriVision",
     "enterPhone": "Enter Mobile Number",
     "getOtp": "Get OTP",
     "verifyOtp": "Verify OTP",
     "resend": "Resend Code",
-    "welcome": "Welcome to KisanSeva",
+    "welcome": "Welcome to AgriVision",
     "continueAs": "Continue as...",
     "iAmFarmer": "I am a Farmer",
     "farmerDesc": "I want to sell my crops and find resources.",
@@ -81,7 +81,7 @@
     "authenticatingAs": "Authenticating as",
     "changeRole": "← Change Role",
     "sendOtp": "Send OTP",
-    "terms": "By continuing, you agree to KisanSeva's Terms of Service and Privacy Policy.",
+    "terms": "By continuing, you agree to AgriVision's Terms of Service and Privacy Policy.",
     "enterOtp": "Enter OTP",
     "sentTo": "Sent to",
     "verifying": "Verifying...",
@@ -136,7 +136,7 @@
     "loadingDirectory": "Loading farmer directory...",
     "emptyDirectory": "Directory Empty",
     "emptyDirDesc": "No farmers found. Try a different search term.",
-    "memberSince": "KisanSeva Member since 2024",
+    "memberSince": "AgriVision Member since 2024",
     "primaryCrop": "Primary Crop",
     "district": "District",
     "farmerNotFound": "Farmer not found",
@@ -243,8 +243,8 @@
     "secondaryCrop": "Secondary Crop (Optional)",
     "otherCrops": "Other Crops",
     "confirmDetails": "I confirm that all details provided are correct.",
-    "agreeTerms": "I agree to KisanSeva's Terms & Conditions.",
-    "authorizeData": "I authorize KisanSeva to verify my land details.",
+    "agreeTerms": "I agree to AgriVision's Terms & Conditions.",
+    "authorizeData": "I authorize AgriVision to verify my land details.",
     "prevStep": "Back",
     "nextStep": "Continue",
     "submitKyc": "Submit KYC",
@@ -314,9 +314,9 @@
   },
   "legal": {
     "privacy_title": "Privacy Policy",
-    "privacy_text": "At KisanSeva, we take your privacy seriously. We collect, store, and process your data (including phone number, name, land registration, and crop information) securely on Supabase. This information is exclusively utilized to verify your identity (KYC) and matching listings between buyers and sellers. We do not sell your data to third-party advertisers.",
+    "privacy_text": "At AgriVision, we take your privacy seriously. We collect, store, and process your data (including phone number, name, land registration, and crop information) securely on Supabase. This information is exclusively utilized to verify your identity (KYC) and matching listings between buyers and sellers. We do not sell your data to third-party advertisers.",
     "terms_title": "Terms of Service",
-    "terms_text": "KisanSeva provides agricultural tools, marketplaces, and weather resources. By signing up, you agree that listings of crop pricing, availability, and description are your responsibility and must be accurate. KisanSeva does not guarantee transaction completion between buyers and sellers. Biometric and OTP data verification is integrated through secure systems."
+    "terms_text": "AgriVision provides agricultural tools, marketplaces, and weather resources. By signing up, you agree that listings of crop pricing, availability, and description are your responsibility and must be accurate. AgriVision does not guarantee transaction completion between buyers and sellers. Biometric and OTP data verification is integrated through secure systems."
   },
   "accessibility": {
     "back_button": "Back navigation button",

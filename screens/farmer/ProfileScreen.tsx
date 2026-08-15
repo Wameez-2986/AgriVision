@@ -177,7 +177,7 @@ export const ProfileScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.appFooter}>
-          <Text style={styles.appVersion}>KisanSeva Version 1.0.0</Text>
+          <Text style={styles.appVersion}>AgriVision Version 1.0.0</Text>
           <Text style={styles.appQuote}>{t('auth.tagline')}</Text>
         </View>
       </ScrollView>

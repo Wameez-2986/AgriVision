@@ -22,7 +22,8 @@ interface AuthContextType {
   isLoading: boolean;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  selectRole: (role: 'farmer' | 'buyer') => Promise<void>;
+  selectRole: (role: 'farmer' | 'buyer' | null) => Promise<void>;
+  clearRole: () => Promise<void>;
   getToken: () => Promise<string | null>;
 }
 
@@ -154,7 +155,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const selectRole = async (role: 'farmer' | 'buyer') => {
+  const selectRole = async (role: 'farmer' | 'buyer' | null) => {
     if (dbUser) {
       setDbLoading(true);
       try {
@@ -170,6 +171,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const clearRole = async () => {
+    await selectRole(null);
+  };
+
   const isLoading = !authLoaded || (isSignedIn && !userLoaded) || dbLoading;
   const token = sessionToken;
 
@@ -182,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout, 
         refreshUser, 
         selectRole,
+        clearRole,
         getToken: fetchSessionToken 
       }}
     >

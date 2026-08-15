@@ -77,7 +77,7 @@ export const BuyerProductsScreen = () => {
   const handleCall = (phone: string) => Linking.openURL(`tel:${phone}`);
   const handleWhatsApp = (phone: string, productName: string) => {
     const msg = t('buyer.whatsappMessage', {
-      defaultValue: `Namaste! I am interested in buying ${productName} through KisanSeva. Is it still available?`,
+      defaultValue: `Namaste! I am interested in buying ${productName} through AgriVision. Is it still available?`,
       productName
     });
     Linking.openURL(`whatsapp://send?phone=91${phone}&text=${encodeURIComponent(msg)}`);
@@ -242,7 +242,7 @@ export const BuyerProductsScreen = () => {
                     <Text style={styles.aboutTitle}>{t('buyer.description')}</Text>
                     <Text style={styles.aboutText}>
                       {t('buyer.productDescriptionTemplate', {
-                        defaultValue: `This premium ${selectedProduct.name} is grown using sustainable practices in ${selectedProduct.location}. Verified for quality and freshness by KisanSeva inspectors.`,
+                        defaultValue: `This premium ${selectedProduct.name} is grown using sustainable practices in ${selectedProduct.location}. Verified for quality and freshness by AgriVision inspectors.`,
                         productName: selectedProduct.name,
                         location: selectedProduct.location
                       })}
