@@ -151,7 +151,8 @@
     "panchayat": "पंचायत",
     "currentProduce": "वर्तमान सक्रिय उपज",
     "seeAll": "सभी देखें",
-    "noProductsListed": "वर्तमान में कोई उत्पाद सूचीबद्ध नहीं है।"
+    "noProductsListed": "वर्तमान में कोई उत्पाद सूचीबद्ध नहीं है।",
+    "productDescriptionTemplate": "यह प्रीमियम {{productName}} {{location}} में टिकाऊ प्रथाओं का उपयोग करके उगाया जाता है।"
   },
   "farmer": {
     "myProducts": "मेरे उत्पाद",

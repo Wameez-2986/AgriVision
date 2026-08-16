@@ -134,7 +134,8 @@ export const orderSchema = z.object({
   deliveryAddress: z.string()
     .min(5, 'Delivery address must be at least 5 characters long.')
     .max(300, 'Delivery address cannot exceed 300 characters.')
-    .transform(val => sanitizeTextInput(val, 300)),
+    .transform(val => sanitizeTextInput(val, 300))
+    .refine(val => val.length >= 5, 'Delivery address must be at least 5 characters long.'),
 });
 
 export type OrderFormData = z.infer<typeof orderSchema>;
@@ -147,7 +148,8 @@ export const messageSchema = z.object({
   content: z.string()
     .min(1, 'Message content cannot be empty.')
     .max(1000, 'Message cannot exceed 1000 characters.')
-    .transform(val => sanitizeTextInput(val, 1000)),
+    .transform(val => sanitizeTextInput(val, 1000))
+    .refine(val => val.length >= 1, 'Message content cannot be empty.'),
 });
 
 export type MessageFormData = z.infer<typeof messageSchema>;

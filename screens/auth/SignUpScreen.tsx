@@ -301,13 +301,11 @@ export const SignUpScreen = ({ navigation }: any) => {
           </TouchableOpacity>
 
           <View style={styles.header}>
-            <View style={styles.logoContainer}>
-              <Image 
-                source={require('../../assets/logo.png')} 
-                style={styles.logo}
-                resizeMode="contain"
-              />
-            </View>
+            <Image 
+              source={require('../../assets/logo.png')} 
+              style={styles.logo}
+              resizeMode="contain"
+            />
             <Text style={styles.appName}>{t('auth.createAccount', { defaultValue: 'Create Account' })}</Text>
             <Text style={styles.subtext}>{t('auth.signUpDesc', { defaultValue: 'Join AgriVision for direct market access' })}</Text>
           </View>
@@ -403,30 +401,18 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: Theme.spacing.xl,
-  },
-  logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 4,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
+    marginBottom: Theme.spacing.lg,
   },
   logo: {
-    width: 50,
-    height: 50,
+    width: 115,
+    height: 115,
   },
   appName: {
     fontSize: 28,
     fontWeight: '800',
     color: Colors.primary,
-    marginTop: Theme.spacing.md,
+    marginTop: Theme.spacing.xs,
+    letterSpacing: 0.3,
   },
   title: {
     fontSize: 28,

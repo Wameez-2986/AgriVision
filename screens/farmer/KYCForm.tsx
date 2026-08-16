@@ -79,7 +79,14 @@ export const KYCForm = ({ navigation, route }: any) => {
       if (navigation.canGoBack()) {
         navigation.goBack();
       } else {
-        await clearRole();
+        try {
+          const result = await clearRole();
+          if (!result || !result.success) {
+            Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
+          }
+        } catch (error) {
+          Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
+        }
       }
     } else {
       setCurrentStep(prev => Math.max(prev - 1, 1));

@@ -5,7 +5,7 @@
     "scheme": "agrivision",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": false,
     "splash": {
@@ -26,7 +26,7 @@
     "android": {
       "package": "com.agrivision.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
+        "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#2E7D32"
       },
       "edgeToEdgeEnabled": true,

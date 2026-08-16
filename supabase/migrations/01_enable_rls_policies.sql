@@ -30,7 +30,8 @@ BEGIN
 
     DROP POLICY IF EXISTS "Allow authenticated read on users" ON public.users;
     CREATE POLICY "Allow authenticated read on users"
-      ON public.users FOR SELECT USING (true);
+      ON public.users FOR SELECT
+      USING (current_clerk_user_id() IS NOT NULL);
 
     DROP POLICY IF EXISTS "Users can update own profile" ON public.users;
     CREATE POLICY "Users can update own profile"
@@ -43,7 +44,6 @@ BEGIN
       WITH CHECK (
         clerk_user_id = current_clerk_user_id() 
         OR id::text = current_clerk_user_id()
-        OR current_clerk_user_id() IS NOT NULL
       );
   END IF;
 END $$;
@@ -153,6 +153,10 @@ BEGIN
     CREATE POLICY "Order participants can update orders"
       ON public.orders FOR UPDATE
       USING (
+        "buyerId" IN (SELECT id FROM public.users WHERE clerk_user_id = current_clerk_user_id() OR id::text = current_clerk_user_id())
+        OR "farmerId" IN (SELECT id FROM public.users WHERE clerk_user_id = current_clerk_user_id() OR id::text = current_clerk_user_id())
+      )
+      WITH CHECK (
         "buyerId" IN (SELECT id FROM public.users WHERE clerk_user_id = current_clerk_user_id() OR id::text = current_clerk_user_id())
         OR "farmerId" IN (SELECT id FROM public.users WHERE clerk_user_id = current_clerk_user_id() OR id::text = current_clerk_user_id())
       );

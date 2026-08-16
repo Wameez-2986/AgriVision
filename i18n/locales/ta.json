@@ -151,7 +151,8 @@
     "panchayat": "பஞ்சாயத்து",
     "currentProduce": "தற்போதைய விளைபொருள்",
     "seeAll": "அனைத்தையும் பார்",
-    "noProductsListed": "தற்போது தயாரிப்புகள் எதுவும் இல்லை."
+    "noProductsListed": "தற்போது தயாரிப்புகள் எதுவும் இல்லை.",
+    "productDescriptionTemplate": "இந்த பிரீமியம் {{productName}} {{location}} இல் நிலையான நடைமுறைகளைப் பயன்படுத்தி வளர்க்கப்படுகிறது."
   },
   "farmer": {
     "myProducts": "என் தயாரிப்புகள்",

@@ -151,7 +151,8 @@
     "panchayat": "Panchayat",
     "currentProduce": "Current Active Produce",
     "seeAll": "See All",
-    "noProductsListed": "No products currently listed."
+    "noProductsListed": "No products currently listed.",
+    "productDescriptionTemplate": "This premium {{productName}} is grown using sustainable practices in {{location}}."
   },
   "farmer": {
     "myProducts": "My Products",

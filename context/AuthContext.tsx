@@ -22,8 +22,8 @@ interface AuthContextType {
   isLoading: boolean;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  selectRole: (role: 'farmer' | 'buyer' | null) => Promise<void>;
-  clearRole: () => Promise<void>;
+  selectRole: (role: 'farmer' | 'buyer' | null) => Promise<{ success: boolean; error?: string }>;
+  clearRole: () => Promise<{ success: boolean; error?: string }>;
   getToken: () => Promise<string | null>;
 }
 
@@ -155,24 +155,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const selectRole = async (role: 'farmer' | 'buyer' | null) => {
-    if (dbUser) {
-      setDbLoading(true);
-      try {
-        const response = await api.updateUserRole(dbUser.id, role, dbUser.id);
-        if (response.success) {
-          setDbUser(response.user);
-        }
-      } catch (error) {
-        sanitizeLog('Failed to set role', error);
-      } finally {
-        setDbLoading(false);
+  const selectRole = async (role: 'farmer' | 'buyer' | null): Promise<{ success: boolean; error?: string }> => {
+    if (!dbUser) {
+      const errorMsg = 'No authenticated user found';
+      sanitizeLog('Failed to set role', errorMsg);
+      return { success: false, error: errorMsg };
+    }
+    setDbLoading(true);
+    try {
+      const response = await api.updateUserRole(dbUser.id, role, dbUser.id);
+      if (response.success) {
+        setDbUser(response.user);
+        return { success: true };
+      } else {
+        const errorMsg = (response as any).error || 'Failed to update role';
+        sanitizeLog('Failed to set role', errorMsg);
+        return { success: false, error: errorMsg };
       }
+    } catch (error: any) {
+      sanitizeLog('Failed to set role', error);
+      throw error;
+    } finally {
+      setDbLoading(false);
     }
   };
 
   const clearRole = async () => {
-    await selectRole(null);
+    return await selectRole(null);
   };
 
   const isLoading = !authLoaded || (isSignedIn && !userLoaded) || dbLoading;

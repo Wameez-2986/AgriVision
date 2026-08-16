@@ -151,7 +151,8 @@
     "panchayat": "పంచాయతీ",
     "currentProduce": "ప్రస్తుత క్రియాశీల ఉత్పత్తి",
     "seeAll": "అన్ని చూడండి",
-    "noProductsListed": "ప్రస్తుతం ఏ ఉత్పత్తులు జాబితా చేయబడలేదు."
+    "noProductsListed": "ప్రస్తుతం ఏ ఉత్పత్తులు జాబితా చేయబడలేదు.",
+    "productDescriptionTemplate": "ఈ ప్రీమియం {{productName}} {{location}} లో సుస్థిర పద్ధతులను ఉపయోగించి పండించబడుతుంది."
   },
   "farmer": {
     "myProducts": "నా ఉత్పత్తులు",
