@@ -31,7 +31,7 @@ BEGIN
     DROP POLICY IF EXISTS "Allow authenticated read on users" ON public.users;
     CREATE POLICY "Allow authenticated read on users"
       ON public.users FOR SELECT
-      USING (current_clerk_user_id() IS NOT NULL);
+      USING (clerk_user_id = current_clerk_user_id() OR id::text = current_clerk_user_id());
 
     DROP POLICY IF EXISTS "Users can update own profile" ON public.users;
     CREATE POLICY "Users can update own profile"
