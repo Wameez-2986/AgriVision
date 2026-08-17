@@ -17,6 +17,8 @@ import { useAuth } from '../../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
+import { showError } from '../../utils/errorHandler';
+
 export const RoleSelectionScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
   const { selectRole } = useAuth();
@@ -27,10 +29,9 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
   const handleSelectRole = async (role: 'Farmer' | 'Buyer') => {
     if (!agreed) {
       setError(true);
-      Alert.alert(
-        t('kyc.confirmTitle', { defaultValue: 'Agreement Required' }),
+      showError(
         t('auth.termsError', { defaultValue: "You must read and agree to AgriVision's Terms of Use and Privacy Policy to continue." }),
-        [{ text: t('common.ok') }]
+        t('kyc.confirmTitle', { defaultValue: 'Agreement Required' })
       );
       return;
     }
@@ -40,7 +41,7 @@ export const RoleSelectionScreen = ({ navigation }: any) => {
       const lowercaseRole = role.toLowerCase() as 'farmer' | 'buyer';
       await selectRole(lowercaseRole);
     } catch (err: any) {
-      Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to save selected role. Please try again.' }));
+      showError(err, undefined, t('auth.roleSaveError', { defaultValue: 'Failed to save selected role. Please try again.' }));
     } finally {
       setSaving(false);
     }

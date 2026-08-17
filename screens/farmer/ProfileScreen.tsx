@@ -6,6 +6,7 @@ import { Colors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { changeLanguage } from '../../i18n';
+import { showError } from '../../utils/errorHandler';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -22,16 +23,24 @@ export const ProfileScreen = ({ navigation }: any) => {
   ];
 
   const handleLogout = () => {
-    Alert.alert(t('profile.logoutConfirmTitle'), t('profile.logoutConfirmMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { 
-        text: t('common.logout'), 
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
+    Alert.alert(
+      t('profile.logoutConfirmTitle', { defaultValue: 'Log Out' }),
+      t('profile.logoutConfirmMessage', { defaultValue: 'Are you sure you want to log out?' }),
+      [
+        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        { 
+          text: t('common.logout', { defaultValue: 'Logout' }), 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await logout();
+            } catch (err) {
+              showError(err, undefined, t('errors.auth', { defaultValue: 'Failed to log out. Please try again.' }));
+            }
+          }
         }
-      }
-    ]);
+      ]
+    );
   };
 
   const getInitials = (name: string) => {

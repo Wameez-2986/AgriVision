@@ -46,46 +46,5 @@ export const marketConfigRepository = {
         varietyResourceId: process.env.EXPO_PUBLIC_AGMARKNET_VARIETY_RESOURCE_ID || '10a5d401-447a-471a-a035-77987e02584b',
       };
     }
-  },
-
-  async saveConfig(config: MarketConfig): Promise<void> {
-    if (config.geminiKey) {
-      await SecureStore.setItemAsync(SECURE_KEYS.GEMINI_KEY, config.geminiKey);
-    } else {
-      await SecureStore.deleteItemAsync(SECURE_KEYS.GEMINI_KEY);
-    }
-
-    if (config.mandiKey) {
-      await SecureStore.setItemAsync(SECURE_KEYS.MANDI_KEY, config.mandiKey);
-    } else {
-      await SecureStore.deleteItemAsync(SECURE_KEYS.MANDI_KEY);
-    }
-
-    await AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, config.baseUrl);
-    await AsyncStorage.setItem(STORAGE_KEYS.DAILY_ID, config.dailyResourceId);
-    await AsyncStorage.setItem(STORAGE_KEYS.VARIETY_ID, config.varietyResourceId);
-
-    // Synchronize process env immediately for runtime compatibility
-    process.env.EXPO_PUBLIC_GEMINI_API_KEY = config.geminiKey;
-    process.env.EXPO_PUBLIC_MANDI_PRICES = config.mandiKey;
-    process.env.EXPO_PUBLIC_AGMARKNET_API_KEY = config.mandiKey;
-    process.env.EXPO_PUBLIC_AGMARKNET_BASE_URL = config.baseUrl;
-    process.env.EXPO_PUBLIC_AGMARKNET_DAILY_RESOURCE_ID = config.dailyResourceId;
-    process.env.EXPO_PUBLIC_AGMARKNET_VARIETY_RESOURCE_ID = config.varietyResourceId;
-  },
-
-  async resetConfig(): Promise<void> {
-    await SecureStore.deleteItemAsync(SECURE_KEYS.GEMINI_KEY);
-    await SecureStore.deleteItemAsync(SECURE_KEYS.MANDI_KEY);
-    await AsyncStorage.removeItem(STORAGE_KEYS.BASE_URL);
-    await AsyncStorage.removeItem(STORAGE_KEYS.DAILY_ID);
-    await AsyncStorage.removeItem(STORAGE_KEYS.VARIETY_ID);
-
-    delete (process.env as any).EXPO_PUBLIC_GEMINI_API_KEY;
-    delete (process.env as any).EXPO_PUBLIC_MANDI_PRICES;
-    delete (process.env as any).EXPO_PUBLIC_AGMARKNET_API_KEY;
-    delete (process.env as any).EXPO_PUBLIC_AGMARKNET_BASE_URL;
-    delete (process.env as any).EXPO_PUBLIC_AGMARKNET_DAILY_RESOURCE_ID;
-    delete (process.env as any).EXPO_PUBLIC_AGMARKNET_VARIETY_RESOURCE_ID;
   }
 };

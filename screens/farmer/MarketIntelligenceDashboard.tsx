@@ -10,7 +10,8 @@ import {
   ScrollView,
   RefreshControl,
   SafeAreaView,
-  StatusBar
+  StatusBar,
+  Platform
 } from 'react-native';
 import {
   ArrowLeft,
@@ -18,7 +19,6 @@ import {
   SlidersHorizontal,
   Bell,
   MapPin,
-  Settings,
   TrendingUp,
   TrendingDown,
   ChevronRight,
@@ -35,6 +35,83 @@ import { analyticsService } from '../../services/analyticsService';
 import { PriceRecord, CommodityStats } from '../../services/marketModels';
 import { Sparkline } from '../../components/Sparkline';
 import { Colors } from '../../constants/theme';
+
+const FilterChip = React.memo(({
+  opt,
+  selected,
+  onSelect,
+  allLabel,
+}: {
+  opt: string;
+  selected: boolean;
+  onSelect: (val: string) => void;
+  allLabel: string;
+}) => {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.filterChip,
+        selected && styles.selectedFilterChip,
+      ]}
+      onPress={() => onSelect(opt)}
+    >
+      <Text
+        style={[
+          styles.filterChipText,
+          selected && styles.selectedFilterChipText,
+        ]}
+      >
+        {opt === 'All' ? allLabel : opt}
+      </Text>
+    </TouchableOpacity>
+  );
+});
+
+const FilterSection = React.memo(({
+  title,
+  options,
+  selected,
+  onSelect,
+  allLabel,
+}: {
+  title: string;
+  options: string[];
+  selected: string;
+  onSelect: (val: string) => void;
+  allLabel: string;
+}) => {
+  const renderItem = React.useCallback(
+    ({ item }: { item: string }) => (
+      <FilterChip
+        opt={item}
+        selected={selected === item}
+        onSelect={onSelect}
+        allLabel={allLabel}
+      />
+    ),
+    [selected, onSelect, allLabel]
+  );
+
+  const keyExtractor = React.useCallback((item: string) => item, []);
+
+  return (
+    <View style={styles.filterSection}>
+      <Text style={styles.filterSectionTitle}>{title}</Text>
+      <FlatList
+        horizontal
+        data={options}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipScroll}
+        initialNumToRender={8}
+        maxToRenderPerBatch={10}
+        windowSize={3}
+        removeClippedSubviews={Platform.OS !== 'web'}
+      />
+    </View>
+  );
+});
 
 export const MarketIntelligenceDashboard = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -138,8 +215,7 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
     return 'live';
   }, [rawPrices]);
 
-  // Precompute all filter options from raw data only — not re-run when active filter selections change.
-  // This prevents cascaded re-renders of 2000 records every time a chip is tapped inside the modal.
+  // Precompute filter options efficiently from raw data
   const uniqueStates = useMemo(() => {
     const s = new Set<string>();
     rawPrices.forEach(p => { if (p.state) s.add(p.state); });
@@ -148,27 +224,60 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
 
   const uniqueDistricts = useMemo(() => {
     const s = new Set<string>();
-    rawPrices.forEach(p => { if (p.district) s.add(p.district); });
+    rawPrices.forEach(p => {
+      if (p.district) {
+        if (selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase()) {
+          s.add(p.district);
+        }
+      }
+    });
     return ['All', ...Array.from(s).sort()];
-  }, [rawPrices]);
+  }, [rawPrices, selectedStateFilter]);
 
   const uniqueMarkets = useMemo(() => {
     const s = new Set<string>();
-    rawPrices.forEach(p => { if (p.market) s.add(p.market); });
+    rawPrices.forEach(p => {
+      if (p.market) {
+        const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+        const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+        if (matchState && matchDistrict) {
+          s.add(p.market);
+        }
+      }
+    });
     return ['All', ...Array.from(s).sort()];
-  }, [rawPrices]);
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter]);
 
   const uniqueCommodities = useMemo(() => {
     const s = new Set<string>();
-    rawPrices.forEach(p => { if (p.commodity) s.add(p.commodity); });
+    rawPrices.forEach(p => {
+      if (p.commodity) {
+        const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+        const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+        const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
+        if (matchState && matchDistrict && matchMarket) {
+          s.add(p.commodity);
+        }
+      }
+    });
     return ['All', ...Array.from(s).sort()];
-  }, [rawPrices]);
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter]);
 
   const uniqueVarieties = useMemo(() => {
     const s = new Set<string>();
-    rawPrices.forEach(p => { if (p.variety) s.add(p.variety); });
+    rawPrices.forEach(p => {
+      if (p.variety) {
+        const matchState = selectedStateFilter === 'All' || p.state.toLowerCase() === selectedStateFilter.toLowerCase();
+        const matchDistrict = selectedDistrictFilter === 'All' || p.district.toLowerCase() === selectedDistrictFilter.toLowerCase();
+        const matchMarket = selectedMarketFilter === 'All' || p.market.toLowerCase() === selectedMarketFilter.toLowerCase();
+        const matchCommodity = selectedCommodityFilter === 'All' || p.commodity.toLowerCase() === selectedCommodityFilter.toLowerCase();
+        if (matchState && matchDistrict && matchMarket && matchCommodity) {
+          s.add(p.variety);
+        }
+      }
+    });
     return ['All', ...Array.from(s).sort()];
-  }, [rawPrices]);
+  }, [rawPrices, selectedStateFilter, selectedDistrictFilter, selectedMarketFilter, selectedCommodityFilter]);
 
   // Apply dynamic multi-faceted filters and search query
   const filteredPrices = useMemo(() => {
@@ -318,60 +427,30 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
             {item.sparklineData ? (
               <Sparkline data={item.sparklineData} strokeColor={trendColor} />
             ) : (
-              <View style={{ width: 80, height: 16, backgroundColor: '#E0E0E0', borderRadius: 4 }} />
+              <Text style={styles.noHistoryText}>{t('marketIntel.noHistoricalData', { defaultValue: 'No historical data' })}</Text>
             )}
           </View>
           
-          <View style={[styles.trendBadge, { backgroundColor: trendColor + '10' }]}>
-            {isGain ? (
-              <TrendingUp size={14} color={trendColor} style={styles.trendIcon} />
-            ) : isLoss ? (
-              <TrendingDown size={14} color={trendColor} style={styles.trendIcon} />
-            ) : null}
-            <Text style={[styles.trendText, { color: trendColor }]}>
-              {item.priceChangePercent !== null && item.priceChangePercent !== undefined
-                ? `${isGain ? '+' : ''}${item.priceChangePercent}%`
-                : 'N/A'}
-            </Text>
-          </View>
+          {item.priceChangePercent !== null && item.priceChangePercent !== undefined ? (
+            <View style={[styles.trendBadge, { backgroundColor: trendColor + '10' }]}>
+              {isGain ? (
+                <TrendingUp size={14} color={trendColor} style={styles.trendIcon} />
+              ) : isLoss ? (
+                <TrendingDown size={14} color={trendColor} style={styles.trendIcon} />
+              ) : null}
+              <Text style={[styles.trendText, { color: trendColor }]}>
+                {`${isGain ? '+' : ''}${item.priceChangePercent}%`}
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.trendBadge, { backgroundColor: '#75757510' }]}>
+              <Text style={[styles.trendText, { color: '#757575' }]}>
+                {t('marketIntel.noHistoricalData', { defaultValue: 'No historical data' })}
+              </Text>
+            </View>
+          )}
         </View>
       </TouchableOpacity>
-    );
-  };  const renderFilterSection = (
-    title: string,
-    options: string[],
-    selected: string,
-    onSelect: (val: string) => void
-  ) => {
-    return (
-      <View style={styles.filterSection}>
-        <Text style={styles.filterSectionTitle}>{title}</Text>
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
-          contentContainerStyle={styles.chipScroll}
-        >
-          {options.map((opt) => (
-            <TouchableOpacity
-              key={opt}
-              style={[
-                styles.filterChip,
-                selected === opt && styles.selectedFilterChip,
-              ]}
-              onPress={() => onSelect(opt)}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  selected === opt && styles.selectedFilterChipText,
-                ]}
-              >
-                {opt === 'All' ? t('common.all') : opt}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
     );
   };
 
@@ -394,9 +473,6 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
           </TouchableOpacity>
           <TouchableOpacity onPress={() => navigation.navigate('MandiMapView')} style={styles.iconBtn}>
             <MapPin size={20} color={Colors.text.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('MarketApiConfig')} style={styles.iconBtn}>
-            <Settings size={20} color={Colors.text.primary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -490,11 +566,7 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
 
             <TouchableOpacity
               style={styles.filterBtn}
-              onPress={() => {
-                // Use requestAnimationFrame so the button responds immediately
-                // before the JS thread starts the modal render work.
-                requestAnimationFrame(() => setShowFilterModal(true));
-              }}
+              onPress={() => setShowFilterModal(true)}
             >
               <SlidersHorizontal size={18} color="#FFFFFF" />
             </TouchableOpacity>
@@ -531,18 +603,11 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
             renderSkeleton()
           ) : rawPrices.length === 0 ? (
             <View style={styles.noDataCard}>
-              <Settings size={38} color={Colors.primary} style={{ marginBottom: 12 }} />
-              <Text style={styles.noDataTitle}>No Live Market Data Available</Text>
+              <Info size={38} color={Colors.primary} style={{ marginBottom: 12 }} />
+              <Text style={styles.noDataTitle}>{t('marketIntel.noDataTitle', { defaultValue: 'No Live Market Data Available' })}</Text>
               <Text style={styles.noDataSubtitle}>
-                To view real-time government Mandi prices and AI insights, please configure your AGMARKNET API key in Settings.
+                {t('marketIntel.noDataSubtitle', { defaultValue: 'Live Mandi market prices are currently unavailable. Please check your internet connection or pull down to refresh.' })}
               </Text>
-              <TouchableOpacity
-                style={styles.configBtn}
-                onPress={() => navigation.navigate('MarketApiConfig')}
-              >
-                <Settings size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.configBtnText}>Configure API Settings</Text>
-              </TouchableOpacity>
             </View>
           ) : filteredAndSortedStats.length === 0 ? (
             <View style={styles.emptyContainer}>
@@ -609,18 +674,48 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
               </View>
 
               {/* Dynamic Filter Sections */}
-              {renderFilterSection(t('marketIntel.filterByState'), uniqueStates, selectedStateFilter, handleStateChange)}
-              {renderFilterSection(t('marketIntel.filterByDistrict'), uniqueDistricts, selectedDistrictFilter, handleDistrictChange)}
-              {renderFilterSection(t('marketIntel.filterByMarket'), uniqueMarkets, selectedMarketFilter, handleMarketChange)}
-              {renderFilterSection(t('marketIntel.filterByCommodity'), uniqueCommodities, selectedCommodityFilter, handleCommodityChange)}
-              {renderFilterSection(t('marketIntel.filterByVariety'), uniqueVarieties, selectedVarietyFilter, setSelectedVarietyFilter)}
+              <FilterSection
+                title={t('marketIntel.filterByState')}
+                options={uniqueStates}
+                selected={selectedStateFilter}
+                onSelect={handleStateChange}
+                allLabel={t('common.all')}
+              />
+              <FilterSection
+                title={t('marketIntel.filterByDistrict')}
+                options={uniqueDistricts}
+                selected={selectedDistrictFilter}
+                onSelect={handleDistrictChange}
+                allLabel={t('common.all')}
+              />
+              <FilterSection
+                title={t('marketIntel.filterByMarket')}
+                options={uniqueMarkets}
+                selected={selectedMarketFilter}
+                onSelect={handleMarketChange}
+                allLabel={t('common.all')}
+              />
+              <FilterSection
+                title={t('marketIntel.filterByCommodity')}
+                options={uniqueCommodities}
+                selected={selectedCommodityFilter}
+                onSelect={handleCommodityChange}
+                allLabel={t('common.all')}
+              />
+              <FilterSection
+                title={t('marketIntel.filterByVariety')}
+                options={uniqueVarieties}
+                selected={selectedVarietyFilter}
+                onSelect={setSelectedVarietyFilter}
+                allLabel={t('common.all')}
+              />
             </ScrollView>
 
             <TouchableOpacity
               style={styles.modalApplyBtn}
               onPress={() => setShowFilterModal(false)}
             >
-              <Text style={styles.modalApplyBtnText}>{t('common.apply')}</Text>
+              <Text style={styles.modalApplyBtnText}>{t('Apply')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -851,6 +946,11 @@ const styles = StyleSheet.create({
   sparklineContainer: {
     width: 90,
   },
+  noHistoryText: {
+    fontSize: 10,
+    color: Colors.text.secondary,
+    fontStyle: 'italic',
+  },
   trendBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1064,20 +1164,6 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 20,
-  },
-  configBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  configBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
   },
   sourceBadgeText: {
     fontSize: 13,

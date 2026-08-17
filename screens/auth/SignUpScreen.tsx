@@ -21,6 +21,7 @@ import { validatePassword } from '../../utils/passwordValidation';
 import { checkRateLimit, recordFailedAttempt, recordAttempt, resetRateLimit } from '../../utils/rateLimiter';
 import { sanitizeLog, maskEmail } from '../../utils/securityConfig';
 import { abuseProtection } from '../../utils/abuseProtection';
+import { showError, showSuccess } from '../../utils/errorHandler';
 
 export const SignUpScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -52,18 +53,18 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     // Bot Mitigation: Honeypot check
     if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'SignUpForm')) {
-      Alert.alert(t('common.error'), t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
+      showError(t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
       return;
     }
 
     const trimmedEmail = email.trim().toLowerCase();
 
     if (!trimmedEmail || !password || !confirmPassword) {
-      Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
+      showError(t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
+      showError(t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
 
@@ -80,8 +81,7 @@ export const SignUpScreen = ({ navigation }: any) => {
             errKey === 'validation.password_special' ? 'Password must contain at least one special character.' : errKey
         })
       );
-      Alert.alert(
-        t('common.error'),
+      showError(
         `${t('validation.password_requirements', { defaultValue: 'Password does not meet security requirements:' })}\n• ${translatedErrors.join('\n• ')}`
       );
       return;
@@ -91,8 +91,7 @@ export const SignUpScreen = ({ navigation }: any) => {
     const rateLimit = await abuseProtection.checkRateLimit('ACCOUNT_CREATION', 'device_signup');
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-      Alert.alert(
-        t('common.error'),
+      showError(
         t('auth.tooManySignupAttempts', {
           defaultValue: `Too many registration attempts. Please try again in ${minutes} minute(s).`,
           minutes
@@ -116,10 +115,11 @@ export const SignUpScreen = ({ navigation }: any) => {
       await signUp.verifications.sendEmailCode();
       setPassword(''); // Clear plaintext password from state
       setConfirmPassword('');
+      showSuccess(t('auth.codeSentDesc', { defaultValue: 'A verification code has been sent to your email.' }), t('auth.codeSent', { defaultValue: 'Code Sent' }));
     } catch (err: any) {
       sanitizeLog('Sign-Up Error', err);
       const errMsg = getLocalizedError(err, 'auth.signUpFailed', 'Failed to sign up.');
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, errMsg);
     } finally {
       setLoading(false);
     }
@@ -128,7 +128,7 @@ export const SignUpScreen = ({ navigation }: any) => {
   const handleVerifyCode = async () => {
     if (!signUp) return;
     if (!code) {
-      Alert.alert(t('common.error'), t('validation.enter_code', { defaultValue: 'Please enter the verification code.' }));
+      showError(t('validation.enter_code', { defaultValue: 'Please enter the verification code.' }));
       return;
     }
 
@@ -138,9 +138,11 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-      Alert.alert(
-        t('common.error'),
-        `Too many failed verification attempts. Please try again in ${minutes} minute(s).`
+      showError(
+        t('auth.tooManyRequests', {
+          minutes,
+          defaultValue: `Too many failed verification attempts. Please try again in ${minutes} minute(s).`
+        })
       );
       return;
     }
@@ -157,6 +159,7 @@ export const SignUpScreen = ({ navigation }: any) => {
 
       if (signUp.status === 'complete') {
         await resetRateLimit(rateLimitKey);
+        showSuccess(t('auth.signup_success', { defaultValue: 'Account created successfully!' }));
         await signUp.finalize({
           navigate: () => {
             // Success! The session is finalized, and AuthContext will synchronize automatically.
@@ -168,13 +171,13 @@ export const SignUpScreen = ({ navigation }: any) => {
           status: signUp.status,
           missingFields: signUp.missingFields,
         });
-        Alert.alert(t('common.error'), t('auth.signUpIncomplete', { defaultValue: 'Sign-up status is incomplete. Please contact support.' }));
+        showError(t('auth.signUpIncomplete', { defaultValue: 'Sign-up status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
       await recordFailedAttempt(rateLimitKey);
       sanitizeLog('Verification Error', err);
       const errMsg = getLocalizedError(err, 'validation.invalid_code', 'Invalid verification code.');
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, errMsg);
     } finally {
       setLoading(false);
     }
@@ -188,9 +191,11 @@ export const SignUpScreen = ({ navigation }: any) => {
 
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-      Alert.alert(
-        t('common.error'),
-        `Please wait ${minutes} minute(s) before requesting a new verification code.`
+      showError(
+        t('auth.tooManyRequests', {
+          minutes,
+          defaultValue: `Please wait ${minutes} minute(s) before requesting a new verification code.`
+        })
       );
       return;
     }
@@ -199,14 +204,14 @@ export const SignUpScreen = ({ navigation }: any) => {
     try {
       await recordAttempt(rateLimitKey); // Track resend count before API call
       await signUp.verifications.sendEmailCode();
-      Alert.alert(
-        t('auth.codeSent', { defaultValue: 'Code Sent' }), 
-        t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' })
+      showSuccess(
+        t('auth.codeSentDesc', { defaultValue: 'A new verification code has been sent to your email.' }),
+        t('auth.codeSent', { defaultValue: 'Code Sent' })
       );
     } catch (err: any) {
       sanitizeLog('Resend Code Error', err);
       const errMsg = getLocalizedError(err, 'auth.resetCodeSentFailed', 'Failed to resend code.');
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, errMsg);
     } finally {
       setLoading(false);
     }

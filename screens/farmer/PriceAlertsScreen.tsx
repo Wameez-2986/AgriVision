@@ -26,6 +26,7 @@ import { cacheRepository } from '../../services/cacheRepository';
 import { priceRepository } from '../../services/priceRepository';
 import { PriceAlert, PriceRecord } from '../../services/marketModels';
 import { Colors } from '../../constants/theme';
+import { showSuccess, showError } from '../../utils/errorHandler';
 
 export const PriceAlertsScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -54,7 +55,7 @@ export const PriceAlertsScreen = ({ navigation }: any) => {
       const currentPrices = await priceRepository.getPrices();
       setPricesList(currentPrices);
     } catch (err) {
-      console.warn('Failed to load alerts data:', err);
+      showError(err, undefined, t('errors.server', { defaultValue: 'Unable to load price alerts data.' }));
     } finally {
       setLoading(false);
     }
@@ -85,15 +86,15 @@ export const PriceAlertsScreen = ({ navigation }: any) => {
   const handleAddAlert = async () => {
     setFormError('');
     if (!selectedCommodity) {
-      setFormError(t('marketIntel.errorSelectCommodity'));
+      setFormError(t('marketIntel.errorSelectCommodity', { defaultValue: 'Please select a commodity.' }));
       return;
     }
     if (!selectedVariety) {
-      setFormError(t('marketIntel.errorSelectVariety'));
+      setFormError(t('marketIntel.errorSelectVariety', { defaultValue: 'Please select a variety.' }));
       return;
     }
     if (!targetPrice || isNaN(Number(targetPrice)) || Number(targetPrice) <= 0) {
-      setFormError(t('marketIntel.errorEnterPrice'));
+      setFormError(t('marketIntel.errorEnterPrice', { defaultValue: 'Please enter a valid target price.' }));
       return;
     }
 
@@ -116,9 +117,9 @@ export const PriceAlertsScreen = ({ navigation }: any) => {
       setSelectedVariety('');
       setTargetPrice('');
       setCondition('greater_than');
+      showSuccess(t('validation.alert_saved', { defaultValue: 'Price alert created successfully!' }));
     } catch (err) {
-      console.error('Failed to save price alert:', err);
-      setFormError(t('marketIntel.errorPersistFailed', 'Failed to save alert. Try again.'));
+      showError(err, undefined, t('marketIntel.errorPersistFailed', { defaultValue: 'Failed to save alert. Try again.' }));
     }
   };
 
@@ -127,8 +128,9 @@ export const PriceAlertsScreen = ({ navigation }: any) => {
     try {
       const updated = await cacheRepository.updateAlerts((current) => current.filter(a => a.id !== id));
       setAlerts(updated);
+      showSuccess(t('validation.alert_deleted', { defaultValue: 'Price alert deleted successfully!' }));
     } catch (err) {
-      console.error('Failed to delete alert:', err);
+      showError(err, undefined, t('errors.server', { defaultValue: 'Failed to delete alert. Try again.' }));
     }
   };
 
@@ -140,7 +142,7 @@ export const PriceAlertsScreen = ({ navigation }: any) => {
       );
       setAlerts(updated);
     } catch (err) {
-      console.error('Failed to toggle alert:', err);
+      showError(err, undefined, t('errors.server', { defaultValue: 'Failed to update alert status.' }));
     }
   };
 

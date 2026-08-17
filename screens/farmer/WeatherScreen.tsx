@@ -20,7 +20,7 @@ export const WeatherScreen = ({ navigation }: any) => {
       try {
         let { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          setErrorMsg('weather.permissionDenied');
+          setErrorMsg('location_permission');
           setLoading(false);
           return;
         }
@@ -37,7 +37,7 @@ export const WeatherScreen = ({ navigation }: any) => {
         const data = await api.getWeather(lat, lon);
         setWeatherData(data);
       } catch (err: any) {
-        setErrorMsg('common.error');
+        setErrorMsg('network');
       } finally {
         setLoading(false);
       }
@@ -67,11 +67,18 @@ export const WeatherScreen = ({ navigation }: any) => {
   }
 
   if (errorMsg || !weatherData) {
+    const renderedError =
+      errorMsg === 'location_permission'
+        ? t('permissions.location_needed', { defaultValue: 'Location permission is required to fetch local weather.' })
+        : errorMsg === 'network'
+        ? t('errors.network', { defaultValue: 'Unable to fetch weather data. Please check your connection and try again.' })
+        : (errorMsg || t('errors.network', { defaultValue: 'Unable to load weather forecast.' }));
+
     return (
       <SafeAreaView style={styles.container}>
         {renderHeader()}
         <View style={styles.center}>
-          <Text style={styles.errorText}>{t(errorMsg || 'common.error')}</Text>
+          <Text style={styles.errorText}>{renderedError}</Text>
         </View>
       </SafeAreaView>
     );

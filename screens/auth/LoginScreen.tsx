@@ -24,38 +24,36 @@ import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils
 import { sanitizeLog } from '../../utils/securityConfig';
 import { securityAuditLogger } from '../../utils/securityAuditLogger';
 import { abuseProtection } from '../../utils/abuseProtection';
+import { showError } from '../../utils/errorHandler';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export const LoginScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
-  const { signIn } = useSignIn() as any;
+  const { signIn, setActive, isLoaded } = useSignIn() as any;
   const { startOAuthFlow } = useOAuth({ strategy: 'oauth_google' });
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState(''); // Hidden honeypot field
+  const [websiteUrl, setWebsiteUrl] = useState(''); // Bot honeypot field
   const [emailLoading, setEmailLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     try {
-      const { createdSessionId, setActive } = await startOAuthFlow({
-        redirectUrl: Linking.createURL('/oauth-redirect', { scheme: 'agrivision' }),
+      const { createdSessionId, setActive: setOAuthActive } = await startOAuthFlow({
+        redirectUrl: Linking.createURL('/dashboard', { scheme: 'agrivision' }),
       });
 
-      if (createdSessionId && setActive) {
-        await setActive({ session: createdSessionId });
+      if (createdSessionId && setOAuthActive) {
+        await setOAuthActive({ session: createdSessionId });
         securityAuditLogger.logAuthAttempt('LOGIN_SUCCESS', undefined, undefined);
       }
     } catch (err: any) {
       sanitizeLog('Google Sign-In Error', err);
       securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', undefined, undefined, err);
-      Alert.alert(
-        t('common.error'),
-        err.message || t('auth.googleSignInError', { defaultValue: 'An error occurred during Google Sign-In. Please try again.' })
-      );
+      showError(err, undefined, t('auth.googleSignInError', { defaultValue: 'An error occurred during Google Sign-In. Please try again.' }));
     } finally {
       setGoogleLoading(false);
     }
@@ -66,14 +64,14 @@ export const LoginScreen = ({ navigation }: any) => {
 
     // Bot Mitigation: Honeypot check
     if (abuseProtection.isBotHoneypotTriggered(websiteUrl, 'LoginForm')) {
-      Alert.alert(t('common.error'), t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
+      showError(t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
       return;
     }
 
     const trimmedEmail = email.trim().toLowerCase();
 
     if (!trimmedEmail || !password) {
-      Alert.alert(t('common.error'), t('validation.enter_credentials', { defaultValue: 'Please enter both email and password.' }));
+      showError(t('validation.enter_credentials', { defaultValue: 'Please enter both email and password.' }));
       return;
     }
 
@@ -83,9 +81,11 @@ export const LoginScreen = ({ navigation }: any) => {
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
       securityAuditLogger.logAuthAttempt('LOCKOUT', trimmedEmail);
-      Alert.alert(
-        t('common.error'),
-        `Too many failed login attempts. Account temporarily locked for security. Please try again in ${minutes} minute(s).`
+      showError(
+        t('auth.tooManyRequests', {
+          minutes,
+          defaultValue: `Too many failed login attempts. Account temporarily locked for security. Please try again in ${minutes} minute(s).`
+        })
       );
       return;
     }
@@ -114,7 +114,7 @@ export const LoginScreen = ({ navigation }: any) => {
         await recordFailedAttempt(rateLimitKey);
         setPassword('');
         securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', trimmedEmail, undefined, 'Incomplete sign-in status');
-        Alert.alert(t('common.error'), t('auth.loginIncomplete', { defaultValue: 'Your sign-in status is incomplete. Please contact support.' }));
+        showError(t('auth.loginIncomplete', { defaultValue: 'Your sign-in status is incomplete. Please contact support.' }));
       }
     } catch (err: any) {
       await recordFailedAttempt(rateLimitKey);
@@ -122,11 +122,7 @@ export const LoginScreen = ({ navigation }: any) => {
       sanitizeLog('Email Sign-In Failure', err);
       securityAuditLogger.logAuthAttempt('LOGIN_FAILURE', trimmedEmail, undefined, err);
 
-      let errMsg = t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' });
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, t('validation.invalid_credentials', { defaultValue: 'Invalid email or password.' }));
     } finally {
       setEmailLoading(false);
     }

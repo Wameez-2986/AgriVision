@@ -18,6 +18,7 @@ import { PrimaryButton } from '../../components/PrimaryButton';
 import { useTranslation } from 'react-i18next';
 import { checkRateLimit, recordFailedAttempt } from '../../utils/rateLimiter';
 import { sanitizeLog } from '../../utils/securityConfig';
+import { showError, showSuccess } from '../../utils/errorHandler';
 
 export const ForgotPasswordScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -30,7 +31,7 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
     const trimmedEmail = email.trim().toLowerCase();
 
     if (!trimmedEmail) {
-      Alert.alert(t('common.error'), t('validation.email_required', { defaultValue: 'Please enter your email address.' }));
+      showError(t('validation.email_required', { defaultValue: 'Please enter your email address.' }));
       return;
     }
 
@@ -39,9 +40,11 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
     const rateLimit = await checkRateLimit(rateLimitKey, 3, 10 * 60 * 1000, 10 * 60 * 1000);
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-      Alert.alert(
-        t('common.error'),
-        `Too many password reset requests for this email. Please wait ${minutes} minute(s) before trying again.`
+      showError(
+        t('auth.tooManyRequests', {
+          minutes,
+          defaultValue: `Too many password reset requests for this email. Please wait ${minutes} minute(s) before trying again.`
+        })
       );
       return;
     }
@@ -56,23 +59,14 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
       await signIn.resetPasswordEmailCode.sendCode();
 
-      Alert.alert(
-        t('auth.codeSent', { defaultValue: 'Code Sent' }), 
+      showSuccess(
         t('auth.resetCodeSentDesc', { defaultValue: 'A 6-digit password reset verification code has been sent to your email.' }),
-        [
-          { 
-            text: t('common.ok'), 
-            onPress: () => navigation.navigate('ResetPassword', { email: trimmedEmail }) 
-          }
-        ]
+        t('auth.codeSent', { defaultValue: 'Code Sent' }),
+        () => navigation.navigate('ResetPassword', { email: trimmedEmail })
       );
     } catch (err: any) {
       sanitizeLog('Forgot Password Request Error', err);
-      let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to send reset code.' });
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, t('auth.resetCodeSentFailed', { defaultValue: 'Failed to send reset code. Please verify your email and try again.' }));
     } finally {
       setLoading(false);
     }

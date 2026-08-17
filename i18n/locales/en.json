@@ -104,8 +104,11 @@
     "forgotPasswordDesc": "Enter your registered email to receive an account verification reset code.",
     "resetPasswordTitle": "Set New Password",
     "resetPasswordDesc": "Enter the verification code sent to your email and define your new password.",
+    "tooManyRequests": "Too many requests. Please wait {{minutes}} minute(s) before trying again.",
     "errors": {
       "form_identifier_exists": "An account with this email already exists.",
+      "form_identifier_not_found": "No account found with this email address.",
+      "form_password_incorrect": "Incorrect password. Please try again.",
       "form_password_length_too_short": "Password must be at least 8 characters long.",
       "form_code_incorrect": "Incorrect verification code. Please check and try again."
     }
@@ -163,6 +166,22 @@
     "price": "Price",
     "quantity": "Quantity",
     "unit": "Unit",
+    "units": {
+      "kg": "kg",
+      "Kg": "kg",
+      "Quintal": "Quintal",
+      "quintal": "Quintal",
+      "Litre": "Litre",
+      "litre": "Litre",
+      "Ton": "Ton",
+      "ton": "Ton",
+      "tonne": "Ton",
+      "Tonne": "Ton",
+      "Dozen": "Dozen",
+      "dozen": "Dozen",
+      "Piece": "Piece",
+      "piece": "Piece"
+    },
     "category": "Category",
     "location": "Location",
     "contactPhone": "Contact Phone",
@@ -303,7 +322,30 @@
     "personal_incomplete": "Please fill all personal information correctly.",
     "sign_in_required": "Session expired. Please sign in again.",
     "crop_incomplete": "Please fill all crop details correctly.",
-    "consent_incomplete": "Please accept all agreements and declarations to continue."
+    "consent_incomplete": "Please accept all agreements and declarations to continue.",
+    "product_added": "Product added successfully!",
+    "product_updated": "Product updated successfully!",
+    "product_deleted": "Product deleted successfully!",
+    "product_status_updated": "Product status updated successfully!",
+    "product_add_failed": "Unable to add product. Please try again.",
+    "product_update_failed": "Unable to update product. Please try again.",
+    "product_delete_failed": "Unable to delete product. Please try again.",
+    "save_error": "Unable to save details. Please try again.",
+    "camera_permission": "Camera permission is required to select images.",
+    "media_library_permission": "Gallery permission is required to select images.",
+    "location_permission": "Location permission is required to detect current location.",
+    "location_error": "Unable to detect location. Please select manually.",
+    "profile_updated": "Profile updated successfully!",
+    "kyc_submitted": "KYC application submitted successfully!",
+    "alert_saved": "Price alert created successfully!",
+    "alert_deleted": "Price alert deleted successfully!"
+  },
+  "errors": {
+    "network": "Unable to connect. Please check your internet connection and try again.",
+    "validation": "Please check the entered details and try again.",
+    "auth": "Authentication failed. Please try again.",
+    "server": "Something went wrong on our side. Please try again later.",
+    "unknown": "Something went wrong. Please try again."
   },
   "permissions": {
     "camera_needed": "Camera Permission Needed",
@@ -331,6 +373,9 @@
   },
   "marketIntel": {
     "title": "Market Intelligence",
+    "noDataTitle": "No Live Market Data Available",
+    "noDataSubtitle": "Live Mandi market prices are currently unavailable. Please check your internet connection or pull down to refresh.",
+    "noHistoricalData": "No historical data",
     "todaySummary": "Today's Market Summary",
     "totalCommodities": "Total Commodities",
     "todayUpdates": "Today's Updates",

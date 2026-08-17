@@ -61,7 +61,6 @@ import { MarketIntelligenceDashboard } from './screens/farmer/MarketIntelligence
 import { CommodityDetailScreen } from './screens/farmer/CommodityDetailScreen';
 import { PriceAlertsScreen } from './screens/farmer/PriceAlertsScreen';
 import { MandiMapViewScreen } from './screens/farmer/MandiMapViewScreen';
-import { MarketApiConfigScreen } from './screens/farmer/MarketApiConfigScreen';
 import {
   setupForegroundNotificationHandler,
   setupNotificationResponseHandler,
@@ -217,7 +216,6 @@ const RootNavigator = () => {
               <Stack.Screen name="CommodityDetail" component={CommodityDetailScreen} />
               <Stack.Screen name="PriceAlerts" component={PriceAlertsScreen} />
               <Stack.Screen name="MandiMapView" component={MandiMapViewScreen} />
-              <Stack.Screen name="MarketApiConfig" component={MarketApiConfigScreen} />
             </>
           )}
         </>

@@ -25,27 +25,20 @@ import { CheckboxItem } from '../../components/CheckboxItem';
 import { api } from '../../services/api';
 import { ArrowLeft, ArrowRight, CheckCircle2, Check } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { showSuccess, showError } from '../../utils/errorHandler';
 
-export const KYCForm = ({ navigation, route }: any) => {
+export const KYCForm = ({ navigation }: any) => {
   const { t } = useTranslation();
-  const { refreshUser, user, clearRole } = useAuth();
-  const phone = route?.params?.phone || user?.phoneNumber || '';
+  const { user, clearRole, refreshUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const { control, handleSubmit, formState: { errors }, watch, setValue } = useForm<KYCFormData>({
+  const { control, handleSubmit, watch, formState: { errors } } = useForm<KYCFormData>({
     resolver: zodResolver(kycSchema),
     defaultValues: {
-      phoneNumber: phone,
-      fullName: '',
-      gender: 'Male',
-      houseNo: '',
-      gramPanchayat: '',
-      district: '',
-      state: '',
-      pinCode: '',
-      primaryCrop: '',
+      fullName: user?.fullName || '',
+      phoneNumber: user?.phoneNumber || '',
       otherCrops: [],
       confirmCorrect: false,
       agreeTerms: false,
@@ -57,17 +50,17 @@ export const KYCForm = ({ navigation, route }: any) => {
     // Basic validation for each step before proceeding
     if (currentStep === 1) {
       if (!watch('fullName') || !watch('phoneNumber') || !watch('dateOfBirth') || errors.fullName || errors.phoneNumber || errors.dateOfBirth) {
-        Alert.alert(t('validation.incomplete'), t('validation.personal_incomplete'));
+        showError(t('validation.personal_incomplete', { defaultValue: 'Please fill all personal information correctly.' }), t('validation.incomplete', { defaultValue: 'Incomplete Form' }));
         return;
       }
     } else if (currentStep === 2) {
       if (!watch('houseNo') || !watch('gramPanchayat') || !watch('district') || !watch('state') || !watch('pinCode') || errors.houseNo || errors.gramPanchayat || errors.district || errors.state || errors.pinCode) {
-        Alert.alert(t('validation.incomplete'), t('validation.address_incomplete'));
+        showError(t('validation.address_incomplete', { defaultValue: 'Please fill address details correctly.' }), t('validation.incomplete', { defaultValue: 'Incomplete Form' }));
         return;
       }
     } else if (currentStep === 3) {
       if (!watch('primaryCrop') || errors.primaryCrop) {
-        Alert.alert(t('validation.incomplete'), t('validation.crop_incomplete', { defaultValue: 'Please select a primary crop.' }));
+        showError(t('validation.crop_incomplete', { defaultValue: 'Please fill all crop details correctly.' }), t('validation.incomplete', { defaultValue: 'Incomplete Form' }));
         return;
       }
     }
@@ -82,10 +75,10 @@ export const KYCForm = ({ navigation, route }: any) => {
         try {
           const result = await clearRole();
           if (!result || !result.success) {
-            Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
+            showError(t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
           }
         } catch (error) {
-          Alert.alert(t('common.error'), t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
+          showError(error, undefined, t('auth.roleSaveError', { defaultValue: 'Failed to clear role. Please try again.' }));
         }
       }
     } else {
@@ -95,7 +88,7 @@ export const KYCForm = ({ navigation, route }: any) => {
 
   const onSubmit = async (data: KYCFormData) => {
     if (!user?.id) {
-      Alert.alert(t('common.error'), t('validation.user_missing', { defaultValue: 'User ID is missing. Please sign in again.' }));
+      showError(t('validation.user_missing', { defaultValue: 'User ID is missing. Please sign in again.' }));
       return;
     }
 
@@ -118,12 +111,12 @@ export const KYCForm = ({ navigation, route }: any) => {
       const response = await api.submitKyc({ ...sanitizedPayload, userId: user.id }, user.id);
       if (response.success) {
         await refreshUser();
-        Alert.alert(t('common.success'), t('kyc.successDesc'), [
-          { text: t('common.ok') }
-        ]);
+        showSuccess(t('kyc.successDesc', { defaultValue: 'Your KYC application has been submitted successfully for verification.' }));
+      } else {
+        showError(undefined, undefined, t('kyc.save_error', { defaultValue: 'Failed to submit KYC. Please try again.' }));
       }
     } catch (error) {
-      Alert.alert(t('common.error'), t('kyc.save_error', { defaultValue: 'Failed to submit KYC. Please try again.' }));
+      showError(error, undefined, t('kyc.save_error', { defaultValue: 'Failed to submit KYC. Please try again.' }));
     } finally {
       setSubmitting(false);
     }
@@ -484,7 +477,7 @@ export const KYCForm = ({ navigation, route }: any) => {
                   errorMsg = t('validation.consent_incomplete', { defaultValue: 'Please accept all agreements and declarations to continue.' });
                 }
                 
-                Alert.alert(t('validation.incomplete'), errorMsg);
+                showError(errorMsg, t('validation.incomplete', { defaultValue: 'Incomplete Form' }));
               })}
               disabled={submitting}
             >

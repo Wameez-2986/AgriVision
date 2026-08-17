@@ -26,6 +26,15 @@ const DASHBOARD_MENU = [
   { id: '7', titleKey: 'dashboard.marketIntelligence', icon: TrendingUp, screen: 'MarketIntelligence' },
 ];
 
+const getMiddleName = (fullName?: string, fallback: string = 'Farmer'): string => {
+  if (!fullName) return fallback;
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 3) {
+    return parts[1];
+  }
+  return parts[0] || fallback;
+};
+
 export const DashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -51,9 +60,14 @@ export const DashboardScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+        <TouchableOpacity 
+          style={styles.greetingContainer} 
+          onPress={() => navigation.navigate('Profile')}
+        >
           <Text style={styles.greeting}>{t('dashboard.greeting')},</Text>
-          <Text style={styles.name}>{user?.fullName || 'Farmer'} 👋</Text>
+          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
+            {getMiddleName(user?.fullName, t('profile.roles.farmer', { defaultValue: 'Farmer' }))} 👋
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity 
@@ -93,7 +107,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   header: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
     backgroundColor: Colors.card,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
@@ -106,6 +121,10 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 5,
     marginBottom: 20,
+  },
+  greetingContainer: {
+    flex: 1,
+    marginRight: 12,
   },
   greeting: {
     fontSize: 16,
@@ -125,6 +144,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     gap: 8,
     minWidth: 100,
+    flexShrink: 0,
   },
   weatherInfo: {
     alignItems: 'center',

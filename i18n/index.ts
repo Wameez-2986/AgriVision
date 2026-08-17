@@ -34,6 +34,16 @@ const initI18n = async () => {
       interpolation: {
         escapeValue: false, // React already safes from xss
       },
+      parseMissingKeyHandler: (key: string) => {
+        // Humanize key if key looks like a translation dot path (e.g. 'validation.product_added' -> 'Product added')
+        if (key.includes('.')) {
+          const parts = key.split('.');
+          const last = parts[parts.length - 1];
+          const words = last.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1));
+          return words.join(' ');
+        }
+        return key;
+      },
     });
 };
 

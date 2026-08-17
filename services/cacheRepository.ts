@@ -10,6 +10,44 @@ const KEYS = {
 };
 
 let alertsQueue: Promise<any> = Promise.resolve();
+let pricesQueue: Promise<any> = Promise.resolve();
+
+const MAX_HISTORICAL_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+const parseRecordDate = (dateStr: string): number => {
+  if (!dateStr) return 0;
+  const parts = dateStr.split('/');
+  if (parts.length === 3) {
+    const day = Number(parts[0]);
+    const month = Number(parts[1]) - 1;
+    const year = Number(parts[2]);
+    const d = new Date(year, month, day);
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  }
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+};
+
+const normalizeComponent = (str?: string): string => {
+  if (!str) return '';
+  return str
+    .trim()
+    .replace(/\s*\(\s*/g, '(')
+    .replace(/\s*\)\s*/g, ')')
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+};
+
+const getRecordKey = (r: PriceRecord): string => {
+  return [
+    normalizeComponent(r.state),
+    normalizeComponent(r.district),
+    normalizeComponent(r.market),
+    normalizeComponent(r.commodity),
+    normalizeComponent(r.variety),
+    normalizeComponent(r.arrivalDate),
+  ].join('_');
+};
 
 export const cacheRepository = {
   async getPrices(): Promise<PriceRecord[]> {
@@ -22,12 +60,47 @@ export const cacheRepository = {
     }
   },
 
-  async savePrices(prices: PriceRecord[]): Promise<void> {
-    try {
-      await AsyncStorage.setItem(KEYS.PRICES, JSON.stringify(prices));
-    } catch (e) {
-      console.warn('Failed to save prices cache', e);
-    }
+  async savePrices(newPrices: PriceRecord[]): Promise<void> {
+    if (!Array.isArray(newPrices) || newPrices.length === 0) return;
+
+    pricesQueue = pricesQueue.then(async () => {
+      try {
+        const existingPrices = await this.getPrices();
+        const recordMap = new Map<string, PriceRecord>();
+
+        // 1. Populate map with existing cached records
+        for (const record of existingPrices) {
+          if (!record || !record.state || !record.commodity) continue;
+          const key = getRecordKey(record);
+          recordMap.set(key, record);
+        }
+
+        // 2. Overlay newly fetched records (deduplicate and update with newest data)
+        for (const record of newPrices) {
+          if (!record || !record.state || !record.commodity) continue;
+          const key = getRecordKey(record);
+          recordMap.set(key, record);
+        }
+
+        // 3. Prune records older than 30 days
+        const now = Date.now();
+        const mergedList: PriceRecord[] = [];
+
+        for (const record of recordMap.values()) {
+          const recordTime = parseRecordDate(record.arrivalDate);
+          if (recordTime > 0 && now - recordTime > MAX_HISTORICAL_AGE_MS) {
+            continue; // Prune entries older than 30 days
+          }
+          mergedList.push(record);
+        }
+
+        await AsyncStorage.setItem(KEYS.PRICES, JSON.stringify(mergedList));
+      } catch (e) {
+        console.warn('Failed to save prices cache', e);
+      }
+    });
+
+    return pricesQueue;
   },
 
   async clearPricesCache(): Promise<void> {

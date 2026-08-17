@@ -113,6 +113,23 @@ export const marketService = {
     const commodity = getVal(['commodity', 'Commodity']);
     const variety = getVal(['variety', 'Variety']);
 
+    // Normalize spacing and parenthesis formatting cleanly (e.g. Paddy(Common) -> Paddy (Common))
+    const normalizeName = (str: string): string => {
+      if (!str) return 'N/A';
+      return str
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/\s*\(\s*/g, ' (')
+        .replace(/\s*\)\s*/g, ')')
+        .trim();
+    };
+
+    const normState = normalizeName(state);
+    const normDistrict = normalizeName(district);
+    const normMarket = normalizeName(market);
+    const normCommodity = normalizeName(commodity);
+    const normVariety = normalizeName(variety);
+
     const arrivalDate = getVal(['arrival_date', 'Arrival_Date', 'arrivalDate'], '');
     if (!arrivalDate) return null; // require arrivalDate to be present
 
@@ -144,15 +161,15 @@ export const marketService = {
     if (!isFinite(modalPrice) || modalPrice < 0) return null;
 
     return {
-      id: `${state}_${district}_${market}_${commodity}_${variety}_${arrivalDate}`
+      id: `${normState}_${normDistrict}_${normMarket}_${normCommodity}_${normVariety}_${arrivalDate}`
         .toLowerCase()
         .replace(/\s+/g, '_')
         .replace(/\//g, ''),
-      state: state || 'N/A',
-      district: district || 'N/A',
-      market: market || 'N/A',
-      commodity: commodity || 'N/A',
-      variety: variety || 'N/A',
+      state: normState,
+      district: normDistrict,
+      market: normMarket,
+      commodity: normCommodity,
+      variety: normVariety,
       arrivalDate,
       minPrice,
       maxPrice,

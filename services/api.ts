@@ -388,7 +388,7 @@ export const api = {
   },
 
   uploadImage: async (uri: string): Promise<string> => {
-    if (!uri || uri.startsWith('http')) return uri;
+    if (!uri || uri.startsWith('http://') || uri.startsWith('https://')) return uri;
 
     // Secure Image Upload Check (MIME type, size, path traversal)
     const imageCheck = validateImageUpload(uri);
@@ -398,38 +398,82 @@ export const api = {
     }
 
     try {
-      const arrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.onload = function () {
-          resolve(xhr.response);
-        };
-        xhr.onerror = function (e) {
-          reject(new Error('Failed to read local image file into ArrayBuffer'));
-        };
-        xhr.responseType = 'arraybuffer';
-        xhr.open('GET', uri, true);
-        xhr.send(null);
-      });
+      let arrayBuffer: ArrayBuffer;
+      let mimeType: string = '';
 
-      const fileName = `${Math.random().toString(36).substring(2)}-product.jpg`;
+      if (uri.startsWith('data:')) {
+        const match = uri.match(/^data:(image\/(jpeg|png|webp));base64,/i);
+        if (match) {
+          mimeType = match[1].toLowerCase();
+        }
+        const base64Data = uri.split(',')[1];
+        const binaryString = atob(base64Data);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        arrayBuffer = bytes.buffer;
+      } else {
+        const response = await fetch(uri);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch image payload (HTTP ${response.status})`);
+        }
+        const headerMime = response.headers.get('content-type') || response.headers.get('Content-Type');
+        if (headerMime) {
+          const rawMime = headerMime.split(';')[0].trim().toLowerCase();
+          if (['image/jpeg', 'image/png', 'image/webp'].includes(rawMime)) {
+            mimeType = rawMime;
+          }
+        }
+        arrayBuffer = await response.arrayBuffer();
+      }
+
+      if (!mimeType) {
+        const lowerUri = uri.toLowerCase();
+        if (lowerUri.includes('.png')) mimeType = 'image/png';
+        else if (lowerUri.includes('.webp')) mimeType = 'image/webp';
+        else if (lowerUri.includes('.jpg') || lowerUri.includes('.jpeg')) mimeType = 'image/jpeg';
+      }
+
+      const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!mimeType || !allowedMimes.includes(mimeType)) {
+        throw new Error(`Unsupported image MIME type: ${mimeType || 'unknown'}`);
+      }
+
+      const fileExt = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}-product.${fileExt}`;
 
       const { data, error } = await supabase.storage
         .from('agrivision-images')
         .upload(fileName, arrayBuffer, {
-          contentType: 'image/jpeg',
+          contentType: mimeType,
           upsert: true
         });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase storage upload error:', error);
+        if (error.message?.includes('Bucket not found') || (error as any).statusCode === '404' || (error as any).error === 'Bucket not found') {
+          throw new Error("Supabase Storage bucket 'agrivision-images' not found. Please create a public bucket named 'agrivision-images' in your Supabase Dashboard or run supabase/setup_storage.sql.");
+        }
+        throw error;
+      }
 
       const { data: publicUrlData } = supabase.storage
         .from('agrivision-images')
         .getPublicUrl(fileName);
 
+      if (!publicUrlData?.publicUrl) {
+        throw new Error('Failed to generate public URL for uploaded image.');
+      }
+
       return publicUrlData.publicUrl;
-    } catch (e) {
-      console.error('Error uploading image to Supabase:', e);
-      return uri;
+    } catch (e: any) {
+      console.error('Error uploading image to Supabase Storage:', e);
+      if (e.message?.includes('Bucket not found')) {
+        throw e;
+      }
+      throw new Error(e.message || 'Image upload to storage failed. Please check network connection.');
     }
   },
 
@@ -466,7 +510,15 @@ export const api = {
       }
 
       let finalImageUrl = data.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400';
-      if (finalImageUrl && finalImageUrl.startsWith('file://')) {
+      const isLocalUri = finalImageUrl && (
+        finalImageUrl.startsWith('file://') ||
+        finalImageUrl.startsWith('content://') ||
+        finalImageUrl.startsWith('ph://') ||
+        finalImageUrl.startsWith('data:') ||
+        !finalImageUrl.startsWith('http')
+      );
+
+      if (isLocalUri) {
         finalImageUrl = await api.uploadImage(finalImageUrl);
       }
 

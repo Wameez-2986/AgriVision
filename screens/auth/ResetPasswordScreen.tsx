@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { validatePassword } from '../../utils/passwordValidation';
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from '../../utils/rateLimiter';
 import { sanitizeLog, maskEmail } from '../../utils/securityConfig';
+import { showError, showSuccess } from '../../utils/errorHandler';
 
 export const ResetPasswordScreen = ({ route, navigation }: any) => {
   const { t } = useTranslation();
@@ -36,11 +37,11 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
     const trimmedCode = code.trim();
 
     if (!trimmedCode || !password || !confirmPassword) {
-      Alert.alert(t('common.error'), t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
+      showError(t('validation.fill_fields', { defaultValue: 'Please fill in all fields.' }));
       return;
     }
     if (password !== confirmPassword) {
-      Alert.alert(t('common.error'), t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
+      showError(t('validation.passwords_dont_match', { defaultValue: 'Passwords do not match.' }));
       return;
     }
 
@@ -56,8 +57,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
             errKey === 'validation.password_special' ? 'Password must contain at least one special character.' : errKey
         })
       );
-      Alert.alert(
-        t('common.error'),
+      showError(
         `${t('validation.password_requirements', { defaultValue: 'New password does not meet security requirements:' })}\n• ${translatedErrors.join('\n• ')}`
       );
       return;
@@ -69,8 +69,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
 
     if (!rateLimit.allowed) {
       const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-      Alert.alert(
-        t('common.error'),
+      showError(
         t('auth.tooManyResetAttempts', {
           defaultValue: `Too many invalid reset code attempts. Please wait ${minutes} minute(s) before trying again.`,
           minutes
@@ -101,22 +100,23 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
         await resetRateLimit(rateLimitKey);
         setPassword('');
         setConfirmPassword('');
-        await signIn.finalize({
-          navigate: () => {
-            // Success! The session is finalized, and AuthContext will synchronize automatically.
-          },
-        });
-        Alert.alert(
-          t('common.success'), 
+        showSuccess(
           t('auth.resetSuccess', { defaultValue: 'Your password has been reset successfully!' }),
-          [{ text: t('common.ok') }]
+          undefined,
+          async () => {
+            await signIn.finalize({
+              navigate: () => {
+                // Success! The session is finalized, and AuthContext will synchronize automatically.
+              },
+            });
+          }
         );
       } else {
         await recordFailedAttempt(rateLimitKey);
         setPassword('');
         setConfirmPassword('');
         sanitizeLog('Password reset status incomplete', signIn.status);
-        Alert.alert(t('common.error'), t('auth.resetIncomplete', { defaultValue: 'Could not complete the password reset. Please try again.' }));
+        showError(t('auth.resetIncomplete', { defaultValue: 'Could not complete the password reset. Please try again.' }));
       }
     } catch (err: any) {
       await recordFailedAttempt(rateLimitKey);
@@ -124,11 +124,7 @@ export const ResetPasswordScreen = ({ route, navigation }: any) => {
       setConfirmPassword('');
       sanitizeLog('Reset Password Error', err);
 
-      let errMsg = t('auth.resetCodeSentFailed', { defaultValue: 'Failed to reset password. Please check the code and try again.' });
-      if (err.errors?.[0]?.message) {
-        errMsg = err.errors[0].message;
-      }
-      Alert.alert(t('common.error'), errMsg);
+      showError(err, undefined, t('auth.resetCodeSentFailed', { defaultValue: 'Failed to reset password. Please check the code and try again.' }));
     } finally {
       setLoading(false);
     }

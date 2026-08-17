@@ -7,6 +7,7 @@ import { api } from '../../services/api';
 import { ProductCard } from '../../components/ProductCard';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
+import { showSuccess, showError } from '../../utils/errorHandler';
 
 export const MyProductsScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
@@ -22,7 +23,7 @@ export const MyProductsScreen = ({ navigation }: any) => {
       const data = await api.getMyProducts(user.id);
       setProducts(data);
     } catch (err) {
-      console.warn('Error loading my products', err);
+      showError(err, undefined, t('errors.server', { defaultValue: 'Unable to load products. Please try again.' }));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -38,23 +39,43 @@ export const MyProductsScreen = ({ navigation }: any) => {
 
   const handleDelete = (id: string) => {
     if (!user?.id) return;
-    Alert.alert(t('farmer.deleteTitle'), t('farmer.deleteConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete', { defaultValue: 'Delete' }),
-        style: 'destructive',
-        onPress: async () => {
-          await api.deleteProduct(id, user.id);
-          loadProducts();
+    Alert.alert(
+      t('farmer.deleteTitle', { defaultValue: 'Delete Product' }),
+      t('farmer.deleteConfirm', { defaultValue: 'Are you sure you want to delete this product?' }),
+      [
+        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        {
+          text: t('common.delete', { defaultValue: 'Delete' }),
+          style: 'destructive',
+          onPress: async () => {
+            setLoading(true);
+            try {
+              await api.deleteProduct(id, user.id);
+              showSuccess(t('validation.product_deleted', { defaultValue: 'Product deleted successfully!' }));
+              await loadProducts();
+            } catch (err) {
+              showError(err, undefined, t('validation.product_delete_failed', { defaultValue: 'Unable to delete product. Please try again.' }));
+            } finally {
+              setLoading(false);
+            }
+          }
         }
-      }
-    ]);
+      ]
+    );
   };
 
   const handleToggle = async (id: string) => {
     if (!user?.id) return;
-    await api.toggleProductStatus(id, user.id);
-    loadProducts();
+    setLoading(true);
+    try {
+      await api.toggleProductStatus(id, user.id);
+      showSuccess(t('validation.product_status_updated', { defaultValue: 'Product status updated successfully!' }));
+      await loadProducts();
+    } catch (err) {
+      showError(err, undefined, t('errors.server', { defaultValue: 'Unable to update product status. Please try again.' }));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleEdit = (product: any) => {

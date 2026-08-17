@@ -8,6 +8,8 @@ import { api } from '../../services/api';
 import { DiseaseResult } from '../../components/DiseaseResult';
 import { useTranslation } from 'react-i18next';
 
+import { showSuccess, showError } from '../../utils/errorHandler';
+
 export const DiseaseDetectionScreen = ({ navigation }: any) => {
   const { t } = useTranslation();
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -16,31 +18,49 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
   const [result, setResult] = useState<any>(null);
 
   const handlePickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-      base64: true,
-    });
-    if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
-      setImageBase64(result.assets[0].base64 || null);
-      setResult(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showError(t('validation.camera_permission', { defaultValue: 'Gallery permission is required to select crop images.' }));
+        return;
+      }
+      let result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+        base64: true,
+      });
+      if (!result.canceled) {
+        setImageUri(result.assets[0].uri);
+        setImageBase64(result.assets[0].base64 || null);
+        setResult(null);
+      }
+    } catch (err) {
+      showError(err, undefined, t('errors.unknown', { defaultValue: 'Unable to select image. Please try again.' }));
     }
   };
 
   const handleTakeImage = async () => {
-    let result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
-      base64: true,
-    });
-    if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
-      setImageBase64(result.assets[0].base64 || null);
-      setResult(null);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        showError(t('validation.camera_permission', { defaultValue: 'Camera permission is required to take crop photos.' }));
+        return;
+      }
+      let result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+        base64: true,
+      });
+      if (!result.canceled) {
+        setImageUri(result.assets[0].uri);
+        setImageBase64(result.assets[0].base64 || null);
+        setResult(null);
+      }
+    } catch (err) {
+      showError(err, undefined, t('errors.unknown', { defaultValue: 'Unable to capture photo. Please try again.' }));
     }
   };
 
@@ -51,9 +71,11 @@ export const DiseaseDetectionScreen = ({ navigation }: any) => {
       const response = await api.detectDisease(imageBase64);
       if (response.success) {
         setResult(response.result);
+      } else {
+        showError(t('errors.server', { defaultValue: 'Disease analysis failed. Please try again.' }));
       }
     } catch (err) {
-      console.warn('Analysis failed', err);
+      showError(err, undefined, t('errors.server', { defaultValue: 'Disease scan failed. Please try again with a clearer photo.' }));
     } finally {
       setIsAnalyzing(false);
     }

@@ -25,6 +25,23 @@ import { useTranslation } from 'react-i18next';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 const CATEGORIES = ['All', 'Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
+const DEFAULT_CROP_IMAGE = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400';
+
+const SafeImage = ({ uri, style }: { uri?: string; style: any }) => {
+  const [imgSrc, setImgSrc] = useState<string>(uri || DEFAULT_CROP_IMAGE);
+
+  React.useEffect(() => {
+    setImgSrc(uri || DEFAULT_CROP_IMAGE);
+  }, [uri]);
+
+  return (
+    <Image 
+      source={{ uri: imgSrc }} 
+      style={style} 
+      onError={() => setImgSrc(DEFAULT_CROP_IMAGE)} 
+    />
+  );
+};
 
 export const BuyerProductsScreen = () => {
   const { data: products, isLoading, refetch, isRefetching } = useProducts();
@@ -90,7 +107,7 @@ export const BuyerProductsScreen = () => {
         onPress={() => openProductDetail(item)}
         activeOpacity={0.9}
       >
-        <Image source={{ uri: item.imageUrl }} style={styles.productImage} />
+        <SafeImage uri={item.imageUrl} style={styles.productImage} />
         <View style={styles.productInfo}>
           <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
           <View style={styles.priceContainer}>
@@ -207,7 +224,7 @@ export const BuyerProductsScreen = () => {
                 </View>
                 
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
-                  <Image source={{ uri: selectedProduct.imageUrl }} style={styles.sheetHero} />
+                  <SafeImage uri={selectedProduct.imageUrl} style={styles.sheetHero} />
                   
                   <View style={styles.sheetBody}>
                     <View style={styles.titleSec}>

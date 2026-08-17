@@ -14,8 +14,15 @@ interface ProductCardProps {
   horizontal?: boolean;
 }
 
+const DEFAULT_CROP_IMAGE = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400';
+
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress, onEdit, onDelete, onToggle, showActions, horizontal }) => {
   const { t, i18n } = useTranslation();
+  const [imageUri, setImageUri] = React.useState<string>(product.imageUrl || DEFAULT_CROP_IMAGE);
+
+  React.useEffect(() => {
+    setImageUri(product.imageUrl || DEFAULT_CROP_IMAGE);
+  }, [product.imageUrl]);
 
   const formattedPrice = React.useMemo(() => {
     try {
@@ -49,7 +56,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress, onEd
       accessibilityLabel={`${product.name}, ${formattedPrice}`}
       accessibilityRole={onPress ? "button" : undefined}
     >
-      <Image source={{ uri: product.imageUrl }} style={styles.image} />
+      <Image 
+        source={{ uri: imageUri }} 
+        style={styles.image}
+        onError={() => setImageUri(DEFAULT_CROP_IMAGE)}
+      />
       {showActions && (
         <View style={[styles.statusBadge, { backgroundColor: product.isActive ? Colors.primary : Colors.text.secondary }]}>
           <Text style={styles.statusText}>{product.isActive ? t('farmer.active') : t('farmer.inactive')}</Text>

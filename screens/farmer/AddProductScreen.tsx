@@ -11,9 +11,33 @@ import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { sendProductNotificationToBuyers } from '../../services/notificationService';
 import { productSchema, sanitizeTextInput } from '../../utils/inputValidation';
+import { showSuccess, showError } from '../../utils/errorHandler';
 
 const CATEGORIES = ['Vegetables', 'Grains', 'Fruits', 'Spices', 'Other'];
-const UNITS = ['kg', 'quintal', 'dozen', 'piece'];
+const UNITS = ['kg', 'Quintal', 'Litre', 'Ton', 'Dozen', 'Piece'];
+
+const normalizeUnit = (val?: string): string => {
+  if (!val) return 'kg';
+  const lower = val.toLowerCase();
+  if (lower === 'kg') return 'kg';
+  if (lower === 'quintal') return 'Quintal';
+  if (lower === 'litre' || lower === 'liter' || lower === 'l') return 'Litre';
+  if (lower === 'ton' || lower === 'tonne') return 'Ton';
+  if (lower === 'dozen') return 'Dozen';
+  if (lower === 'piece') return 'Piece';
+  return 'kg';
+};
+
+const uiToSchemaUnit = (val: string): 'Quintal' | 'Kg' | 'Tonne' | 'Litre' | 'Dozen' | 'Piece' => {
+  const lower = (val || '').toLowerCase();
+  if (lower === 'kg') return 'Kg';
+  if (lower === 'quintal') return 'Quintal';
+  if (lower === 'tonne' || lower === 'ton') return 'Tonne';
+  if (lower === 'litre' || lower === 'liter' || lower === 'l') return 'Litre';
+  if (lower === 'dozen') return 'Dozen';
+  if (lower === 'piece') return 'Piece';
+  return 'Kg';
+};
 
 export const AddProductScreen = ({ navigation, route }: any) => {
   const { t } = useTranslation();
@@ -24,7 +48,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const [name, setName] = useState(product?.name || '');
   const [price, setPrice] = useState(product?.price ? String(product.price) : '');
   const [quantity, setQuantity] = useState(product?.quantity ? String(product.quantity) : '');
-  const [unit, setUnit] = useState(product?.unit || 'kg');
+  const [unit, setUnit] = useState(normalizeUnit(product?.unit));
   const [category, setCategory] = useState(product?.category || 'Vegetables');
   const [locationStr, setLocationStr] = useState(product?.location || '');
   const [farmerPhone, setFarmerPhone] = useState(product?.farmerPhone || user?.phoneNumber || '');
@@ -41,7 +65,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const handlePickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('common.error'), t('validation.camera_permission'));
+      showError(t('validation.media_library_permission', { defaultValue: 'Gallery permission is required to select images.' }));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -58,7 +82,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
   const handleTakePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(t('common.error'), t('validation.camera_permission'));
+      showError(t('validation.camera_permission', { defaultValue: 'Camera permission is required to select images.' }));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -76,7 +100,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(t('common.error'), t('validation.location_permission'));
+        showError(t('validation.location_permission', { defaultValue: 'Location permission is required to detect location.' }));
         return;
       }
       const loc = await Location.getCurrentPositionAsync({});
@@ -90,7 +114,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         setLocationStr(locName || `${loc.coords.latitude.toFixed(2)}, ${loc.coords.longitude.toFixed(2)}`);
       }
     } catch (e) {
-      Alert.alert(t('common.error'), t('validation.location_error'));
+      showError(t('validation.location_error', { defaultValue: 'Unable to detect location. Please select manually.' }));
     } finally {
       setIsLocating(false);
     }
@@ -98,7 +122,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
 
   const handleSubmit = async () => {
     if (!user) {
-      Alert.alert(t('common.error'), t('validation.sign_in_required', { defaultValue: 'Session expired. Please sign in again.' }));
+      showError(t('validation.sign_in_required', { defaultValue: 'Session expired. Please sign in again.' }));
       return;
     }
 
@@ -106,15 +130,8 @@ export const AddProductScreen = ({ navigation, route }: any) => {
     const sanitizedLocation = sanitizeTextInput(locationStr, 150);
     const sanitizedPhone = farmerPhone ? farmerPhone.replace(/\D/g, '') : '';
 
-    // Map units to schema enum values
-    let mappedUnit: 'Quintal' | 'Kg' | 'Tonne' | 'Litre' | 'Dozen' | 'Piece' = 'Kg';
-    const lowerUnit = unit.toLowerCase();
-    if (lowerUnit === 'kg') mappedUnit = 'Kg';
-    else if (lowerUnit === 'quintal') mappedUnit = 'Quintal';
-    else if (lowerUnit === 'tonne' || lowerUnit === 'ton') mappedUnit = 'Tonne';
-    else if (lowerUnit === 'litre' || lowerUnit === 'liter' || lowerUnit === 'l') mappedUnit = 'Litre';
-    else if (lowerUnit === 'dozen') mappedUnit = 'Dozen';
-    else if (lowerUnit === 'piece') mappedUnit = 'Piece';
+    // Map UI unit value to schema enum value
+    const mappedUnit = uiToSchemaUnit(unit);
 
     // Validate with Zod productSchema
     const validationResult = productSchema.safeParse({
@@ -129,7 +146,7 @@ export const AddProductScreen = ({ navigation, route }: any) => {
 
     if (!validationResult.success) {
       const errorMsg = validationResult.error.issues.map((issue: any) => issue.message).join('\n• ');
-      Alert.alert(t('common.error'), `Validation Error:\n• ${errorMsg}`);
+      showError(null, undefined, `Validation Error:\n• ${errorMsg}`);
       return;
     }
 
@@ -162,11 +179,16 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         });
       }
       
-      Alert.alert(t('common.success'), t(isEdit ? 'validation.product_updated' : 'validation.product_added'), [
-        { text: t('common.ok'), onPress: () => navigation.goBack() }
-      ]);
+      const successMsg = isEdit 
+        ? t('validation.product_updated', { defaultValue: 'Product updated successfully!' })
+        : t('validation.product_added', { defaultValue: 'Product added successfully!' });
+      
+      showSuccess(successMsg, undefined, () => navigation.goBack());
     } catch (err: any) {
-      Alert.alert(t('common.error'), err?.message || t('validation.save_error'));
+      const fallback = isEdit 
+        ? t('validation.product_update_failed', { defaultValue: 'Unable to update product. Please try again.' })
+        : t('validation.product_add_failed', { defaultValue: 'Unable to add product. Please try again.' });
+      showError(err, undefined, fallback);
     } finally {
       setIsSubmitting(false);
     }
@@ -209,20 +231,31 @@ export const AddProductScreen = ({ navigation, route }: any) => {
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={t('farmer.productName')} />
 
         <View style={styles.row}>
-          <View style={[styles.col, { flex: 1.5 }]}>
+          <View style={[styles.col, { flex: 1.2 }]}>
             <Text style={styles.label}>{t('farmer.price')} (₹)</Text>
             <TextInput style={styles.input} value={price} onChangeText={setPrice} keyboardType="numeric" placeholder="0" />
           </View>
-          <View style={[styles.col, { flex: 1.5 }]}>
+          <View style={[styles.col, { flex: 1.2 }]}>
             <Text style={styles.label}>{t('farmer.quantity')}</Text>
             <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="numeric" placeholder="0" />
           </View>
-          <View style={[styles.col, { flex: 1 }]}>
+          <View style={[styles.col, { flex: 1.3 }]}>
             <Text style={styles.label}>{t('farmer.unit')}</Text>
             <View style={styles.pickerContainer}>
-              <Picker selectedValue={unit} onValueChange={setUnit} style={styles.picker}>
+              <Picker
+                selectedValue={unit}
+                onValueChange={setUnit}
+                style={styles.picker}
+                dropdownIconColor={Colors.text.primary}
+              >
                 {UNITS.map(u => (
-                  <Picker.Item key={u} label={t(`farmer.units.${u}`, { defaultValue: u })} value={u} />
+                  <Picker.Item
+                    key={u}
+                    label={t(`farmer.units.${u}`, { defaultValue: u })}
+                    value={u}
+                    color={Colors.text.primary}
+                    style={{ color: Colors.text.primary }}
+                  />
                 ))}
               </Picker>
             </View>
@@ -231,9 +264,20 @@ export const AddProductScreen = ({ navigation, route }: any) => {
 
         <Text style={styles.label}>{t('farmer.category')}</Text>
         <View style={styles.pickerContainer}>
-          <Picker selectedValue={category} onValueChange={setCategory} style={styles.picker}>
+          <Picker
+            selectedValue={category}
+            onValueChange={setCategory}
+            style={styles.picker}
+            dropdownIconColor={Colors.text.primary}
+          >
             {CATEGORIES.map(c => (
-              <Picker.Item key={c} label={t(`buyer.categories.${c}`, { defaultValue: c })} value={c} />
+              <Picker.Item
+                key={c}
+                label={t(`buyer.categories.${c}`, { defaultValue: c })}
+                value={c}
+                color={Colors.text.primary}
+                style={{ color: Colors.text.primary }}
+              />
             ))}
           </Picker>
         </View>
@@ -367,6 +411,7 @@ const styles = StyleSheet.create({
   },
   picker: {
     height: 48,
+    color: Colors.text.primary,
   },
   locationInputContainer: {
     flexDirection: 'row',

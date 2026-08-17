@@ -138,7 +138,7 @@ export const CommodityDetailScreen = ({ route, navigation }: any) => {
         console.warn('Failed to load market insights:', err);
         setInsights([
           t('marketIntel.errorInsightsUnavailable', 'AI market insights are currently unavailable.'),
-          t('marketIntel.errorCheckApiConfig', 'Double check your API configuration or internet connectivity.')
+          t('marketIntel.errorCheckNetwork', 'Please check your internet connection and try again.')
         ]);
       } finally {
         setLoadingInsights(false);
