@@ -36,7 +36,8 @@
         "android.permission.VIBRATE",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -51,7 +52,9 @@
     ],
     "owner": "wameez_2986",
     "extra": {
-      "eas": {}
+      "eas": {
+        "projectId": "5d38c9cf-d1e9-4b56-bc99-c23f9e3eb557"
+      }
     }
   }
 }
