@@ -90,7 +90,7 @@ export const aiInsightService = {
       const timeoutId = setTimeout(() => controller.abort(), 8000); // 8-second timeout bound
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
         {
           method: 'POST',
           headers: {
