@@ -51,9 +51,7 @@
     ],
     "owner": "wameez_2986",
     "extra": {
-      "eas": {
-        "projectId": "fd20c5f2-47e2-4871-b850-8b970ea2aa89"
-      }
+      "eas": {}
     }
   }
 }
