@@ -175,7 +175,7 @@ export const PrivacyPolicyScreen = ({ navigation }: any) => {
             {t('legal.privacySubtitle', { defaultValue: 'We build secure digital bridges for Indian farmers. Learn how we protect your KYC, location, and crop information.' })}
           </Text>
           <View style={styles.divider} />
-          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: May 30, 2026' })}</Text>
+          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: August 18, 2026' })}</Text>
         </View>
 
         {/* Search Bar */}

@@ -34,15 +34,21 @@ const initI18n = async () => {
       interpolation: {
         escapeValue: false, // React already safes from xss
       },
-      parseMissingKeyHandler: (key: string) => {
-        // Humanize key if key looks like a translation dot path (e.g. 'validation.product_added' -> 'Product added')
+      parseMissingKeyHandler: (key: string, defaultValue?: string) => {
+        if (defaultValue) return defaultValue;
+        let last = key;
         if (key.includes('.')) {
           const parts = key.split('.');
-          const last = parts[parts.length - 1];
-          const words = last.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1));
-          return words.join(' ');
+          last = parts[parts.length - 1];
         }
-        return key;
+        // Split camelCase or snake_case
+        const splitText = last
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .replace(/_/g, ' ')
+          .trim();
+        if (!splitText) return key;
+        const words = splitText.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1));
+        return words.join(' ');
       },
     });
 };

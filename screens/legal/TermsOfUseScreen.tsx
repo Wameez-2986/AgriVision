@@ -189,7 +189,7 @@ export const TermsOfUseScreen = ({ navigation }: any) => {
           <Text style={styles.acceptanceDesc}>
             {t('legal.termsAcceptanceDesc', { defaultValue: 'By utilizing the AgriVision application, you fully acknowledge, understand, and agree to follow these Terms.' })}
           </Text>
-          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: May 30, 2026' })}</Text>
+          <Text style={styles.lastUpdated}>{t('legal.lastUpdated', { defaultValue: 'Last Updated: August 18, 2026' })}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
