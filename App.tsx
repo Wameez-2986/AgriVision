@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import './i18n'; // Import i18n before everything else
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -9,6 +10,7 @@ import { Colors } from './constants/theme';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Home, ShoppingBag, Users, User, Newspaper, MapPin } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { SplashScreen } from './components/SplashScreen';
 
 // Screens
 import { RoleSelectionScreen } from './screens/auth/RoleSelectionScreen';
@@ -165,13 +167,10 @@ const BuyerTabs = () => {
 
 const RootNavigator = () => {
   const { user, isLoading, token } = useAuth();
+  const [isSplashFinished, setIsSplashFinished] = useState(false);
 
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF' }}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
+  if (isLoading || !isSplashFinished) {
+    return <SplashScreen isLoading={isLoading} onFinish={() => setIsSplashFinished(true)} />;
   }
 
   return (
@@ -284,15 +283,17 @@ export default function App() {
   const navigationRef = useRef<any>(null);
 
   return (
-    <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <NavigationContainer ref={navigationRef}>
-            <NotificationSetup navigationRef={navigationRef} />
-            <RootNavigator />
-          </NavigationContainer>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ClerkProvider>
+    <SafeAreaProvider>
+      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <NavigationContainer ref={navigationRef}>
+              <NotificationSetup navigationRef={navigationRef} />
+              <RootNavigator />
+            </NavigationContainer>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ClerkProvider>
+    </SafeAreaProvider>
   );
 }

@@ -8,7 +8,7 @@ const CACHE_KEY_PREFIX = '@gemini_insight_';
 const CACHE_EXPIRY_MS = 12 * 60 * 60 * 1000; // 12 hours cache
 
 export const aiInsightService = {
-  // Queries Gemini 1.5 Flash using direct fetch or falls back to template analytics
+  // Queries Gemini 3.6 Flash using direct fetch or falls back to template analytics
   async getMarketInsights(
     commodity: string,
     records: PriceRecord[],
@@ -90,7 +90,7 @@ export const aiInsightService = {
       const timeoutId = setTimeout(() => controller.abort(), 8000); // 8-second timeout bound
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${apiKey}`,
         {
           method: 'POST',
           headers: {

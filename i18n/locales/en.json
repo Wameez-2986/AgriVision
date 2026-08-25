@@ -237,7 +237,7 @@
   "weather": {
     "weatherForecast": "Weather Forecast",
     "fetchingWeatherData": "Fetching weather data...",
-    "sevenDayForecast": "7-Day Forecast",
+    "sevenDayForecast": "3-Day Forecast",
     "feelsLike": "Feels Like",
     "humidity": "Humidity",
     "wind": "Wind",

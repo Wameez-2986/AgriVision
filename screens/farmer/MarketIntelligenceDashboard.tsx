@@ -9,10 +9,10 @@ import {
   Modal,
   ScrollView,
   RefreshControl,
-  SafeAreaView,
   StatusBar,
   Platform
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   Search,
@@ -455,8 +455,8 @@ export const MarketIntelligenceDashboard = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
       
       {/* Header bar */}
       <View style={styles.header}>
@@ -760,6 +760,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
+    paddingBottom: 32,
   },
   summaryCard: {
     backgroundColor: Colors.primary,

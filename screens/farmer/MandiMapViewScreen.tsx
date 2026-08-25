@@ -5,10 +5,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  SafeAreaView,
   StatusBar,
   ScrollView
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { ArrowLeft, Compass, Info, Map as MapIcon, Navigation } from 'lucide-react-native';
 import { priceRepository } from '../../services/priceRepository';

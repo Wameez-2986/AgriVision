@@ -42,13 +42,6 @@ declare module 'react-native-safe-area-context' {
   export type Metrics = { insets: EdgeInsets; frame: Rect };
 }
 
-declare module '@expo/vector-icons' {
-  export const Ionicons: any;
-  export const Feather: any;
-  export const MaterialIcons: any;
-  export const MaterialCommunityIcons: any;
-}
-
 declare module '@react-navigation/native' {
   export const NavigationContainer: any;
   export const useNavigation: any;

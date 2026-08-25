@@ -27,7 +27,7 @@
       "package": "com.agrivision.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#2E7D32"
+        "backgroundColor": "#FFFFFF"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -44,11 +44,9 @@
       "favicon": "./assets/logo.png"
     },
     "plugins": [
-      "expo-camera",
       "expo-image-picker",
       "expo-location",
-      "expo-notifications",
-      "@maplibre/maplibre-react-native"
+      "expo-notifications"
     ],
     "owner": "wameez_2986",
     "extra": {
