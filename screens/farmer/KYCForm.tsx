@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import RNPickerSelect from 'react-native-picker-select';
+import { Picker } from '@react-native-picker/picker';
 import { Colors, Theme } from '../../constants/theme';
 import { kycSchema, KYCFormData, INDIAN_STATES, CROP_OPTIONS } from '../../utils/kycSchema';
 import { sanitizeTextInput } from '../../utils/inputValidation';
@@ -261,13 +261,17 @@ export const KYCForm = ({ navigation }: any) => {
                 name="state"
                 render={({ field: { onChange, value } }) => (
                   <View style={styles.pickerWrapper}>
-                    <RNPickerSelect
+                    <Picker
+                      selectedValue={value}
                       onValueChange={onChange}
-                      items={INDIAN_STATES}
-                      value={value}
-                      placeholder={{ label: t('kyc.state'), value: '' }}
-                      style={pickerStyles}
-                    />
+                      style={styles.picker}
+                      dropdownIconColor={Colors.text.primary}
+                    >
+                      <Picker.Item label={t('kyc.state')} value="" color={Colors.text.secondary} />
+                      {INDIAN_STATES.map((item) => (
+                        <Picker.Item key={item.value} label={item.label} value={item.value} color={Colors.text.primary} />
+                      ))}
+                    </Picker>
                   </View>
                 )}
               />
@@ -312,13 +316,17 @@ export const KYCForm = ({ navigation }: any) => {
                 name="primaryCrop"
                 render={({ field: { onChange, value } }) => (
                   <View style={styles.pickerWrapper}>
-                    <RNPickerSelect
+                    <Picker
+                      selectedValue={value}
                       onValueChange={onChange}
-                      items={CROP_OPTIONS}
-                      value={value}
-                      placeholder={{ label: t('buyer.primaryCrop'), value: '' }}
-                      style={pickerStyles}
-                    />
+                      style={styles.picker}
+                      dropdownIconColor={Colors.text.primary}
+                    >
+                      <Picker.Item label={t('buyer.primaryCrop')} value="" color={Colors.text.secondary} />
+                      {CROP_OPTIONS.map((crop) => (
+                        <Picker.Item key={crop.value} label={crop.label} value={crop.value} color={Colors.text.primary} />
+                      ))}
+                    </Picker>
                   </View>
                 )}
               />
@@ -331,13 +339,17 @@ export const KYCForm = ({ navigation }: any) => {
                 name="secondaryCrop"
                 render={({ field: { onChange, value } }) => (
                   <View style={styles.pickerWrapper}>
-                    <RNPickerSelect
+                    <Picker
+                      selectedValue={value}
                       onValueChange={onChange}
-                      items={CROP_OPTIONS}
-                      value={value}
-                      placeholder={{ label: t('kyc.secondaryCrop'), value: '' }}
-                      style={pickerStyles}
-                    />
+                      style={styles.picker}
+                      dropdownIconColor={Colors.text.primary}
+                    >
+                      <Picker.Item label={t('kyc.secondaryCrop')} value="" color={Colors.text.secondary} />
+                      {CROP_OPTIONS.map((crop) => (
+                        <Picker.Item key={crop.value} label={crop.label} value={crop.value} color={Colors.text.primary} />
+                      ))}
+                    </Picker>
                   </View>
                 )}
               />
@@ -571,7 +583,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: Theme.borderRadius.md,
     backgroundColor: '#FAFAFA',
-    overflow: 'hidden',
+    justifyContent: 'center',
+  },
+  picker: {
+    height: 52,
+    color: Colors.text.primary,
   },
   errorText: {
     color: '#D32F2F',
@@ -676,20 +692,3 @@ const styles = StyleSheet.create({
     marginLeft: 36,
   },
 });
-
-const pickerStyles = {
-  inputIOS: {
-    fontSize: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    color: Colors.text.primary,
-    paddingRight: 30,
-  },
-  inputAndroid: {
-    fontSize: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: Colors.text.primary,
-    paddingRight: 30,
-  },
-};
