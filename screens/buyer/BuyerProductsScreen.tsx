@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
   skeletonInner: { width: '48%', marginBottom: 20 },
   emptyWrap: { paddingTop: 120 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  dimmer: { ...StyleSheet.absoluteFillObject },
+  dimmer: { ...StyleSheet.absoluteFill as any },
   sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 40, borderTopRightRadius: 40, height: SCREEN_HEIGHT * 0.85, elevation: 25 },
   sheetIndicatorWrapper: { alignItems: 'center', paddingVertical: 15 },
   sheetHandle: { width: 50, height: 5, backgroundColor: '#E9ECEF', borderRadius: 3 },
