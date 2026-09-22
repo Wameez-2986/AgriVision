@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriVision AI — Live Crop Health Monitor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Real GeoTIFF/COG band reader (used for TRUE multispectral NDVI/NDWI/NDRE when a multi-band file is uploaded) -->
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<!-- Real deep-learning inference in-browser (TensorFlow.js + pretrained COCO-SSD object detector) -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<style>
+:root{
+  --green:#1e7a3d; --green-dark:#155e2e; --green-light:#e8f5ec;
+  --amber:#c98a1a; --red:#c1362b; --ink:#1c2b22; --sub:#5b6b61;
+  --line:#dbe6de; --card:#ffffff; --bg:#f4f7f5;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);}
+header{background:linear-gradient(90deg,var(--green-dark),var(--green));color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+header h1{font-size:19px;margin:0;font-weight:700;}
+header .tag{font-size:12px;opacity:.85;font-weight:400;}
+header .status{font-size:12px;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:20px;}
+.status.live::before{content:"● ";color:#7dffb0;}
+.layout{display:grid;grid-template-columns:320px 1fr 340px;gap:12px;padding:12px;max-width:1900px;margin:0 auto;}
+@media(max-width:1200px){.layout{grid-template-columns:1fr;}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--green-dark);margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px;}
+label{font-size:12px;color:var(--sub);display:block;margin:8px 0 3px;}
+input,select,button{font-family:inherit;font-size:13px;}
+input[type=text],input[type=date],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;}
+button{cursor:pointer;border:none;border-radius:6px;padding:8px 12px;font-weight:600;background:var(--green);color:#fff;}
+button:hover{background:var(--green-dark);}
+button.ghost{background:#fff;color:var(--green-dark);border:1px solid var(--green);}
+button.ghost:hover{background:var(--green-light);}
+button.small{padding:5px 9px;font-size:12px;}
+.row{display:flex;gap:8px;}
+.row>*{flex:1;}
+#map{height:640px;border-radius:10px;border:1px solid var(--line);}
+.layerToggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;}
+.layerToggle input{width:auto;}
+.opacityWrap{padding:0 0 6px 0;}
+.opacityWrap input{width:100%;}
+.legend{font-size:11px;color:var(--sub);margin-top:4px;}
+.scoreBox{display:flex;align-items:center;gap:14px;}
+.scoreCircle{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#fff;flex-shrink:0;}
+.scoreMeta{font-size:12px;color:var(--sub);}
+.scoreMeta b{display:block;font-size:15px;color:var(--ink);}
+.flagList{list-style:none;margin:0;padding:0;}
+.flagList li{padding:8px 10px;border-radius:8px;margin-bottom:6px;font-size:12.5px;border-left:4px solid var(--sub);background:#fafbfa;}
+.flagList li.high{border-color:var(--red);background:#fdecea;}
+.flagList li.med{border-color:var(--amber);background:#fff6e6;}
+.flagList li.low{border-color:var(--green);background:var(--green-light);}
+.flagList li b{display:block;}
+.recList{margin:0;padding-left:18px;font-size:12.5px;}
+.recList li{margin-bottom:6px;}
+.statGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;}
+.statGrid .box{background:#fafbfa;border:1px solid var(--line);border-radius:8px;padding:8px;}
+.statGrid .box b{display:block;font-size:15px;color:var(--green-dark);}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;}
+.muted{color:var(--sub);font-size:11.5px;}
+canvas#photoCanvas, canvas#heatCanvas{max-width:100%;border-radius:8px;border:1px solid var(--line);}
+/* Fixed-footprint image area: this box NEVER grows the page, no matter the source photo's
+   aspect ratio (portrait drone shots, panoramas, etc.) — it scrolls internally instead. */
+#photoGridWrap{max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:6px;}
+.photoGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:260px;}
+.photoGrid canvas{width:100%;height:auto;max-height:280px;min-height:160px;background:#f2f5f3;border-radius:8px;border:1px solid var(--line);object-fit:contain;display:block;margin:0 auto;}
+/* Single always-on-screen status console — fixed to the viewport so it never scrolls out of view,
+   no matter how long the page is or where the user has scrolled to. */
+#processBox{
+  position:fixed; top:14px; right:14px; width:290px; max-width:calc(100vw - 28px);
+  display:flex; align-items:flex-start; gap:10px;
+  border:1px solid var(--line); border-left:4px solid var(--green);
+  background:#fff; border-radius:10px; padding:10px 12px;
+  font-size:12.5px; box-shadow:0 6px 20px rgba(0,0,0,.15); z-index:2000;
+}
+#processBox.busy{border-left-color:var(--amber);}
+#processBox .spinner{width:16px;height:16px;margin-top:2px;border:3px solid #dfe8e2;border-top-color:var(--green-dark);border-radius:50%;animation:spin 0.8s linear infinite;flex-shrink:0;visibility:hidden;}
+#processBox.busy .spinner{visibility:visible;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#processBox .steps{font-size:11px;color:var(--sub);margin-top:2px;}
+#processBox .lsClose{margin-left:auto;cursor:pointer;color:var(--sub);font-size:11px;flex-shrink:0;}
+@media print{ #processBox{display:none !important;} }
+@media(max-width:700px){ #processBox{left:14px;right:14px;width:auto;} }
+.tabbar{display:flex;gap:6px;margin-bottom:10px;}
+.tabbar button{flex:1;background:#fff;color:var(--sub);border:1px solid var(--line);}
+.tabbar button.active{background:var(--green);color:#fff;border-color:var(--green);}
+.hidden{display:none !important;}
+footer{text-align:center;font-size:11.5px;color:var(--sub);padding:16px;}
+.crosshair{cursor:crosshair;}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1c2b22;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;}
+#toast.show{opacity:1;}
+@media print{
+  header,.card button,.tabbar,#map,.no-print{display:none !important;}
+  .layout{display:block;padding:0;}
+  #reportView{display:block !important;}
+}
+#reportView{display:none;}
+#reportView h1{font-size:20px;}
+#reportView table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0;}
+#reportView td,#reportView th{border:1px solid #ccc;padding:6px 8px;text-align:left;}
+a.linkbtn{color:var(--green-dark);font-size:12px;text-decoration:underline;cursor:pointer;}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px;background:#fafbfa;}
+details[open]{background:#fff;}
+details summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--green-dark);list-style:revert;}
+details .refBody{font-size:12.5px;color:var(--ink);margin-top:8px;line-height:1.5;}
+details .refBody p{margin:0 0 8px;}
+@media print{ details{border:none;padding:0;} details summary{display:none;} }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🌾 AgriVision AI</h1>
+    <div class="tag">Free live satellite &amp; weather crop health monitor — runs entirely in your browser</div>
+  </div>
+  <div class="status live" id="statusPill">Ready</div>
+</header>
+
+<!-- The ONE always-visible status box — fixed to the viewport, shows everything the app is doing right now. -->
+<div id="processBox">
+  <div class="spinner"></div>
+  <div style="flex:1;">
+    <div id="processLabel">Ready — waiting for input</div>
+    <div class="steps" id="processSteps"></div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- LEFT: Field setup & satellite layers -->
+  <div>
+    <div class="card">
+      <h2>📡 Real GPS location</h2>
+      <button id="gpsBtn" style="width:100%;">Detect my exact GPS location</button>
+      <div class="muted" id="gpsStatus" style="margin-top:6px;">Uses the browser's real Geolocation API (device GPS/Wi-Fi/cell positioning) — not simulated.</div>
+      <div class="statGrid" id="gpsStats" style="margin-top:8px;"></div>
+      <div class="muted" id="reverseGeo" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>🗂️ Farm manager (multi-farm, saved locally)</h2>
+      <div class="row">
+        <input type="text" id="farmNameInput" placeholder="Farm / plot name">
+        <button class="small" id="saveFarmBtn">Save</button>
+      </div>
+      <select id="farmList" size="4" style="width:100%;margin-top:8px;"></select>
+      <div class="row" style="margin-top:6px;">
+        <button class="ghost small" id="loadFarmBtn">Load</button>
+        <button class="ghost small" id="deleteFarmBtn">Delete</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">Saved in this browser's local storage — works offline, persists across sessions, no server/account needed.</div>
+    </div>
+
+    <div class="card">
+      <h2>1 · Find your field</h2>
+      <label>Search a place</label>
+      <div class="row">
+        <input type="text" id="searchBox" placeholder="e.g. Thanjavur, India">
+        <button class="small" id="searchBtn">Go</button>
+      </div>
+      <div class="muted" id="searchResults" style="margin-top:6px;"></div>
+
+      <label style="margin-top:10px;">Or click the map to drop a field pin</label>
+      <div class="row">
+        <button class="ghost small" id="pinModeBtn">📍 Pin mode</button>
+        <button class="ghost small" id="drawModeBtn">✏️ Draw boundary</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <button class="ghost small" id="finishDrawBtn">✅ Finish shape</button>
+        <button class="ghost small" id="clearBtn">🗑 Clear</button>
+      </div>
+      <div class="muted" id="fieldInfo" style="margin-top:8px;">No field selected yet.</div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Crop type</h2>
+      <select id="cropSelect">
+        <option value="rice">Rice / Paddy</option>
+        <option value="wheat">Wheat</option>
+        <option value="maize">Maize / Corn</option>
+        <option value="cotton">Cotton</option>
+        <option value="sugarcane">Sugarcane</option>
+        <option value="vegetable">Vegetables (general)</option>
+        <option value="other">Other / General crop</option>
+      </select>
+      <label>Growth stage</label>
+      <select id="stageSelect">
+        <option value="seedling">Seedling / Establishment</option>
+        <option value="vegetative" selected>Vegetative growth</option>
+        <option value="reproductive">Flowering / Reproductive</option>
+        <option value="maturity">Maturity / Pre-harvest</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <h2>3 · Live satellite layers (NASA GIBS, free)</h2>
+      <label>Imagery date</label>
+      <input type="date" id="imgDate">
+      <div class="layerToggle"><span>🛰️ True-color satellite</span><input type="checkbox" id="layerTrue" checked></div>
+      <div class="layerToggle"><span>🌡️ Thermal (land surface temp)</span><input type="checkbox" id="layerThermal"></div>
+      <div class="layerToggle"><span>🌿 NDVI (vegetation index)</span><input type="checkbox" id="layerNdvi"></div>
+      <div class="opacityWrap">
+        <label>Overlay opacity</label>
+        <input type="range" id="opacitySlider" min="0" max="100" value="80">
+      </div>
+      <div class="legend">Imagery from NASA GIBS/MODIS (near real-time, ~250m–1km resolution, updated daily). If a layer looks blank, try a date 1–3 days earlier — daily processing can lag.</div>
+    </div>
+  </div>
+
+  <!-- MIDDLE: Map -->
+  <div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div id="map"></div>
+    </div>
+    <div class="card">
+      <h2>📷 Image lab — real pixel-level analysis</h2>
+      <div id="dropZone" style="border:2px dashed var(--line);border-radius:8px;padding:14px;text-align:center;font-size:12.5px;color:var(--sub);cursor:pointer;">
+        Drag &amp; drop photo(s) here, click to browse, or <b>paste</b> (Ctrl/Cmd+V) an image.<br>
+        Supports JPEG/PNG and multi-band GeoTIFF/COG (real NIR band → true NDVI). Batch/multi-file supported.
+      </div>
+      <input type="file" id="photoInput" accept="image/*,.tif,.tiff" multiple style="display:none;">
+      <div class="row" style="margin-top:8px;">
+        <button class="ghost small" id="cameraBtn">📸 Use camera</button>
+        <button class="ghost small" id="noiseReduceToggle">Noise reduction: OFF</button>
+      </div>
+      <video id="camVideo" autoplay playsinline style="width:100%;border-radius:8px;margin-top:8px;display:none;"></video>
+      <button id="camSnapBtn" class="hidden" style="width:100%;margin-top:6px;">Capture frame</button>
+
+      <div class="muted" id="batchInfo" style="margin:8px 0;"></div>
+
+      <div class="tabbar no-print">
+        <button class="tabbtn active" data-tab="veg">Vegetation</button>
+        <button class="tabbtn" data-tab="seg">Segmentation</button>
+        <button class="tabbtn" data-tab="edge">Edges/Texture</button>
+        <button class="tabbtn" data-tab="hist">Histogram</button>
+        <button class="tabbtn" data-tab="dl">Object detection (DL)</button>
+      </div>
+
+      <div id="photoGridWrap" style="display:none;">
+        <div class="photoGrid" id="photoGrid">
+          <div><label>Original</label><canvas id="photoCanvas"></canvas></div>
+          <div id="tabVeg"><label>Vegetation index heatmap</label><canvas id="heatCanvas"></canvas></div>
+          <div id="tabSeg" class="hidden"><label>k-means segmentation (unsupervised ML)</label><canvas id="segCanvas"></canvas></div>
+          <div id="tabEdge" class="hidden"><label>Sobel edge / texture map</label><canvas id="edgeCanvas"></canvas></div>
+          <div id="tabHist" class="hidden"><label>RGB histogram</label><canvas id="histCanvas"></canvas></div>
+          <div id="tabDl" class="hidden"><label>Detected objects (TensorFlow.js COCO-SSD)</label><canvas id="dlCanvas"></canvas></div>
+        </div>
+      </div>
+      <div class="statGrid" id="photoStats" style="margin-top:10px;"></div>
+      <div class="muted" id="msSource" style="margin-top:6px;"></div>
+      <div class="muted" id="explainBox" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Health, weather, recommendations -->
+  <div>
+    <div class="card">
+      <h2>Crop Health Score</h2>
+      <div class="scoreBox">
+        <div class="scoreCircle" id="scoreCircle">--</div>
+        <div class="scoreMeta">
+          <b id="scoreLabel">Select a field to begin</b>
+          <span id="scoreSub">Combines satellite NDVI estimate, live soil moisture, and rainfall outlook.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🌦️ Live weather &amp; soil (Open-Meteo)</h2>
+      <div class="statGrid" id="weatherStats">
+        <div class="box">Air temp<b>--</b></div>
+        <div class="box">Humidity<b>--</b></div>
+        <div class="box">Wind<b>--</b></div>
+        <div class="box">Rain now<b>--</b></div>
+        <div class="box">Soil moisture (0–7cm)<b>--</b></div>
+        <div class="box">Soil temp<b>--</b></div>
+      </div>
+      <canvas id="forecastChart" height="140" style="margin-top:10px;"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>🧮 AI analysis summary (computed, not simulated)</h2>
+      <div class="statGrid" id="aiSummary">
+        <div class="box">Vegetation coverage<b>--</b></div>
+        <div class="box">Water coverage<b>--</b></div>
+        <div class="box">Bare soil coverage<b>--</b></div>
+        <div class="box">Canopy blob count<b>--</b></div>
+        <div class="box">Yield estimate<b>--</b></div>
+        <div class="box">Stress-pattern likelihood<b>--</b></div>
+      </div>
+      <div class="muted" id="aiSummaryNote" style="margin-top:6px;">Upload a photo/GeoTIFF or select a field to populate this from real pixel/satellite data.</div>
+    </div>
+
+    <div class="card">
+      <h2>⚠️ Problems detected</h2>
+      <ul class="flagList" id="flagList"><li class="muted">No data yet — select a field.</li></ul>
+    </div>
+
+    <div class="card">
+      <h2>✅ Recommendations</h2>
+      <ol class="recList" id="recList"><li class="muted">—</li></ol>
+    </div>
+
+    <div class="card no-print">
+      <h2>Export</h2>
+      <button id="reportBtn" style="width:100%;">🖨️ Generate printable report (PDF)</button>
+      <div class="row" style="margin-top:8px;">
+        <button class="ghost small" id="exportGeoJsonBtn">GeoJSON</button>
+        <button class="ghost small" id="exportKmlBtn">KML</button>
+        <button class="ghost small" id="exportKmzBtn">KMZ</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <button class="ghost small" id="exportCsvBtn">CSV</button>
+        <button class="ghost small" id="exportJsonBtn">Raw JSON</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">Shapefile isn't produced directly (it's a multi-file binary format) — export GeoJSON/KML above and convert for free at mapshaper.org if you need .shp.</div>
+    </div>
+
+    <div class="card no-print">
+      <h2>🛰️ Advanced: true Sentinel-2 bands (optional)</h2>
+      <div class="muted">Everything above works with zero signup. If you want <b>lab-grade true NDVI/NDRE</b> from real Sentinel-2 reflectance (not the color-estimate above), get a free Sentinel Hub account at <b>dataspace.copernicus.eu</b> and paste an OAuth token here. Without a key, this section stays inactive — nothing here is faked.</div>
+      <label style="margin-top:8px;">Sentinel Hub OAuth token (optional)</label>
+      <input type="text" id="sentinelToken" placeholder="paste token to enable">
+      <button class="ghost small" id="sentinelFetchBtn" style="margin-top:6px;width:100%;">Fetch true NDVI statistics for field</button>
+      <div class="muted" id="sentinelResult" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>📈 History &amp; trend (this farm)</h2>
+      <button class="ghost small" id="logReadingBtn" style="width:100%;">📌 Log current reading to history</button>
+      <div class="muted" id="historyInfo" style="margin-top:6px;">No saved analyses yet for this field.</div>
+      <canvas id="trendChart" height="140" style="margin-top:8px;"></canvas>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:1900px;margin:0 auto;padding:0 12px 12px;">
+  <div class="card no-print">
+    <h2>📚 Reference — how satellite crop monitoring works, and what this app actually does</h2>
+    <div class="muted" style="margin-bottom:8px;">Collapsed by default so it never adds to page scroll unless you open it. Each section is written against what AgriVision AI genuinely implements — where a topic isn't fully built into the app, that's stated plainly rather than implied.</div>
+
+    <details>
+      <summary>1. What information can satellite cameras capture?</summary>
+      <div class="refBody">
+        <p>Ordinary cameras only see visible light (red/green/blue). Agricultural satellites add bands the eye can't see: <b>Near-Infrared (NIR)</b> for vegetation density/biomass, <b>Red Edge</b> for stress and nitrogen status, <b>Short-Wave Infrared (SWIR)</b> for moisture, and <b>Thermal Infrared</b> for canopy temperature/water stress. Free public satellites include Sentinel-2 (10 m, ESA/Copernicus), Landsat 8/9 (30 m, USGS/NASA), and MODIS on Terra/Aqua (250 m–1 km, used by NASA GIBS).</p>
+        <p><b>In this app:</b> the map's true-colour and thermal (land-surface-temperature) layers come live from NASA GIBS/MODIS at no cost and no signup. True Red/NIR reflectance bands are only available if you upload your own multi-band GeoTIFF, or paste a free Sentinel Hub token in the "Advanced" panel.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>2. Crop health assessment using vegetation indices</summary>
+      <div class="refBody">
+        <p>NDVI = (NIR−Red)/(NIR+Red). Roughly: 0.7–1.0 very healthy, 0.5–0.7 good, 0.3–0.5 moderate stress, below 0.3 poor/dead vegetation. Related indices — NDWI (water), NDRE (nitrogen/red-edge stress), SAVI/EVI (soil-adjusted/enhanced) — refine this for different conditions.</p>
+        <p><b>In this app:</b> if you upload a real multi-band GeoTIFF, NDVI/NDWI/SAVI/EVI/GNDVI/NDRE are computed directly from your file's bands (true band math). For a plain RGB photo, or the live satellite layer, the app computes VARI (a visible-light approximation) or a colour-based estimate instead, and always labels it "estimated" rather than passing it off as true NDVI.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>3. Detecting problems in paddy fields</summary>
+      <div class="refBody">
+        <p><b>A. Water stress / irrigation problems.</b> Satellite can detect dry patches, uneven irrigation, water shortage, and excess water. Using: NDWI (Normalized Difference Water Index), thermal imaging. AI can generate a message like "Field area A requires irrigation within 3 days."<br>
+        <b>In this app:</b> live soil moisture and rainfall forecast from Open-Meteo drive exactly this kind of flag ("Drought / low soil moisture," "Soil close to saturation") with a concrete recommendation and timeframe, updated for your field's real coordinates.</p>
+
+        <p><b>B. Pest and disease detection.</b> Before farmers visually identify disease, satellites can detect stress patterns. Rice diseases include blast disease, brown spot, and bacterial leaf blight. Symptoms: reduced chlorophyll, lower reflectance, temperature changes. The typical AI model: satellite image + historical disease data → disease probability map (green zone = healthy, yellow = early stress, red = possible disease).<br>
+        <b>In this app:</b> the reflectance/chlorophyll signal is captured (VARI/NDVI drop, k-means "stressed" cluster share), and shown as a "stress-pattern likelihood" with the exact formula behind it. It deliberately stops short of naming a specific disease (blast vs. brown spot vs. bacterial blight) — that requires a trained, labeled disease classifier, which isn't bundled (see section 5) so as not to present an unverified guess as a diagnosis.</p>
+
+        <p><b>C. Nutrient deficiency detection.</b> Plants reflect differently when nutrients are missing. Nitrogen deficiency symptoms: yellow leaves, low chlorophyll. Detected using NDRE (Normalized Difference Red Edge) and a chlorophyll index. Output example: "North-east corner requires nitrogen fertilizer."<br>
+        <b>In this app:</b> a real GeoTIFF with a red-edge band gives a true NDRE value. From an ordinary RGB photo, the "stressed/yellowing %" statistic (from the VARI heatmap) is the proxy signal, with a recommendation to soil/tissue-test before fertilizing rather than an unverified "apply nitrogen now."</p>
+
+        <p><b>D. Weed detection.</b> Satellite + AI can identify weed growth, competition zones, and weed density (e.g. "crop area 85%, weed area 15%") using high-resolution imagery and segmentation/deep learning.<br>
+        <b>In this app:</b> the k-means segmentation splits a photo into vegetation/bare-soil/water/shadow clusters and reports each as a %, which is a reasonable stand-in for crop-vs-bare-ground competition. It doesn't yet distinguish "crop plant" from "weed plant" within the vegetation cluster (that needs a species-level classifier) — worth flagging as a limitation if you use this for a report.</p>
+
+        <p><b>E. Flood and waterlogging detection.</b> Especially important for paddy: satellite can detect flooded areas, standing water, and drainage problems, using SAR (radar) satellites — e.g. Sentinel-1, which can monitor fields even through cloud cover.<br>
+        <b>In this app:</b> waterlogging is flagged two ways — from a photo (blue/water pixel % via VARI+k-means) and from live rainfall + soil-moisture data (heavy-rain-forecast flag). True SAR/Sentinel-1 radar isn't wired in directly (it needs Copernicus/Sentinel Hub access), which is exactly what the optional "Advanced: true Sentinel-2/Sentinel Hub" panel is there to add if you supply a free token.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>4. Complete AI-based agricultural monitoring system (architecture)</summary>
+      <div class="refBody">
+        <p>Typical pipeline: Satellite/drone imagery → preprocessing → vegetation-index/feature extraction → AI/ML classification → farmer dashboard → report.</p>
+        <p><b>In this app, the same pipeline runs client-side in your browser:</b> NASA GIBS / GeoTIFF / photo input → histogram, Sobel edge, median-filter preprocessing → VARI / true band-math indices → k-means segmentation + rule-based scoring engine → the dashboard you're looking at → printable PDF/GeoJSON/KML/CSV report. No server, account, or install required.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>5. AI models used</summary>
+      <div class="refBody">
+        <p>Classical ML: Random Forest, SVM, XGBoost for classification/yield tasks. Deep learning: CNNs and U-Net for image classification/segmentation, Vision Transformers for large-scene analysis.</p>
+        <p><b>In this app, specifically:</b> a real from-scratch <b>k-means clustering</b> (unsupervised ML) segments vegetation/water/soil/shadow/cloud; a real <b>Sobel edge detector</b> gives a texture score; a real, live-loaded <b>TensorFlow.js COCO-SSD</b> model runs genuine deep-learning object detection in-browser. What's <i>not</i> included is a crop-disease-specific CNN — training and validating one needs a labeled disease-image dataset, which isn't something that can be conjured up trustworthily in a general-purpose build. Rather than bundle an unverified model and call it "disease AI," the app shows its actual math instead (see the Explainability line under any photo analysis).</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>6. Yield prediction</summary>
+      <div class="refBody">
+        <p>Research-grade yield models combine satellite indices, weather, soil, and historical yield in a regression/ML model calibrated per region and crop variety.</p>
+        <p><b>In this app:</b> the "AI Analysis Summary" panel shows a yield estimate = (typical attainable yield for the crop) × (health score/100) — a transparent linear heuristic, not a regionally calibrated model. It's useful for relative comparison (this reading vs. last month), not for insurance or bank-grade yield certification.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>7. Additional data sources to improve accuracy</summary>
+      <div class="refBody">
+        <p>Weather (rainfall, temperature, humidity), soil sensors (moisture, pH, NPK), IoT field stations, and drone imagery (high resolution over small areas) all improve on satellite-only analysis.</p>
+        <p><b>In this app:</b> Open-Meteo supplies live, free, no-key weather <i>and</i> soil moisture/temperature/evapotranspiration for your exact field coordinates. Drone/field photos are supported directly in the Image Lab. IoT sensor and NPK integration would need your specific hardware's API/protocol — the app's export formats (JSON/CSV) are there so you can pipe its output into such a system if you build one.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>8. Practical implementation for a college research project</summary>
+      <div class="refBody">
+        <p>A typical CSE/AI final-year structure: (1) satellite image collection — Sentinel Hub API / Google Earth Engine, (2) image processing — Python/OpenCV/Rasterio/GDAL, (3) AI model — train a crop-health classifier and/or disease model, (4) dashboard — React/Flutter/Flask/FastAPI.</p>
+        <p><b>How this app maps to that:</b> steps 1–2 and 4 are implemented and running (NASA GIBS + GeoTIFF/photo pipeline + this dashboard, all client-side JavaScript instead of Python, so there's nothing to install). Step 3's crop-health classifier here is the rule-based scoring + k-means engine rather than a trained CNN — a strong, legitimate write-up angle for a project report is precisely that trade-off: explain why a labeled dataset is required for a trained disease classifier, and present the transparent index/rule engine as the interim, explainable-AI baseline you'd validate a future CNN against.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>9. Research-level improvements (roadmap)</summary>
+      <div class="refBody">
+        <p>Directions worth pursuing beyond this build: satellite+drone data fusion, a trained crop/region-specific disease CNN (once labeled data exists), digital-twin field modeling, predictive irrigation scheduling, climate-risk modeling, automatic fertilizer-rate recommendation, carbon-farming/carbon-credit estimation, and LLM-based conversational farmer advisory over this app's own data exports.</p>
+        <p>None of these are faked or stubbed in the current build — they're listed here as an honest roadmap, not a features list.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<footer>
+  AgriVision AI · Uses only free, keyless public data sources: NASA GIBS (satellite/thermal/NDVI imagery), Open-Meteo (weather &amp; soil), OpenStreetMap/Esri (basemaps &amp; geocoding).
+  Vegetation indices derived from public MODIS composite imagery and/or uploaded RGB photos are <b>estimates</b>, not laboratory-grade multispectral retrievals. For certified agronomic decisions, consult a local agronomist.
+</footer>
+
+<div id="toast"></div>
+
+<!-- Printable report (only visible when printing) -->
+<div id="reportView">
+  <h1>AgriVision AI — Field Report</h1>
+  <div id="reportBody"></div>
+</div>
+
+<script>
+/* ============================= STATE ============================= */
+const state = {
+  fieldMode: null,          // 'pin' | 'draw' | null
+  marker: null,
+  polygon: null,
+  polyPoints: [],
+  center: null,             // {lat,lng}
+  areaHa: null,
+  crop: 'rice',
+  stage: 'vegetative',
+  weather: null,
+  ndviEstimate: null,       // 0..1 or null
+  photoStats: null,
+  layers: {},
+  gps: null,
+  reverseGeo: null,
+  currentFarmId: null,
+  noiseReduce: false,
+  kmeans: null,
+  msIndices: null,          // true multispectral indices if GeoTIFF w/ NIR uploaded
+  dlDetections: null,
+};
+
+const LS_FARMS = 'agrivision_farms_v1';
+const LS_HISTORY = 'agrivision_history_v1';
+function loadFarms(){ try{ return JSON.parse(localStorage.getItem(LS_FARMS))||[]; }catch(e){ return []; } }
+function saveFarms(list){ localStorage.setItem(LS_FARMS, JSON.stringify(list)); }
+function loadHistory(){ try{ return JSON.parse(localStorage.getItem(LS_HISTORY))||[]; }catch(e){ return []; } }
+function saveHistory(list){ localStorage.setItem(LS_HISTORY, JSON.stringify(list)); }
+
+// baseYield = typical global-average attainable yield (tons/hectare) at full health, used only as a
+// linear scaling anchor for the heuristic yield estimate below — not a region-calibrated agronomic model.
+const CROP_PROFILES = {
+  rice:       {name:'Rice / Paddy', idealNdvi:[0.55,0.9], floodTolerant:true,  waterNeed:'high',   baseYield:4.5},
+  wheat:      {name:'Wheat',        idealNdvi:[0.45,0.85], floodTolerant:false, waterNeed:'medium', baseYield:3.5},
+  maize:      {name:'Maize / Corn', idealNdvi:[0.5,0.9],  floodTolerant:false, waterNeed:'medium',  baseYield:5.5},
+  cotton:     {name:'Cotton',       idealNdvi:[0.4,0.8],  floodTolerant:false, waterNeed:'medium',  baseYield:2.0},
+  sugarcane:  {name:'Sugarcane',    idealNdvi:[0.55,0.9], floodTolerant:false, waterNeed:'high',    baseYield:70},
+  vegetable:  {name:'Vegetables',   idealNdvi:[0.4,0.85], floodTolerant:false, waterNeed:'medium',  baseYield:20},
+  other:      {name:'General crop', idealNdvi:[0.4,0.85], floodTolerant:false, waterNeed:'medium',  baseYield:3.0},
+};
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),3200);
+}
+function setStatus(s){ document.getElementById('statusPill').textContent = s; }
+
+// Every network call goes through this so a stalled/hanging request can NEVER leave the status
+// box stuck "busy" forever — it always resolves or rejects within `ms`.
+function fetchWithTimeout(url, opts, ms){
+  ms = ms || 10000;
+  const ctrl = new AbortController();
+  const id = setTimeout(()=>ctrl.abort(), ms);
+  return fetch(url, Object.assign({}, opts, {signal: ctrl.signal})).finally(()=>clearTimeout(id));
+}
+// Bounded-time image load (used for satellite tile pixel sampling) — same guarantee as above.
+function loadImageWithTimeout(url, ms){
+  ms = ms || 10000;
+  return new Promise((resolve,reject)=>{
+    const img = new Image();
+    img.crossOrigin='anonymous';
+    const t = setTimeout(()=>reject(new Error('timed out loading '+url)), ms);
+    img.onload=()=>{ clearTimeout(t); resolve(img); };
+    img.onerror=()=>{ clearTimeout(t); reject(new Error('failed to load '+url)); };
+    img.src=url;
+  });
+}
+// Field-selection "generation" counter: every time a field is (re)selected this increments, and any
+// async response (weather/NDVI) that arrives after a NEWER selection has already started is discarded
+// instead of overwriting the current results — prevents overlapping requests from fighting each other.
+let fieldGen = 0;
+
+/* ============================= MAP INIT ============================= */
+const map = L.map('map', {zoomControl:true}).setView([20.5937,78.9629], 5); // default: India
+
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'&copy; OpenStreetMap contributors', maxZoom:19
+});
+const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution:'Tiles &copy; Esri', maxZoom:19
+});
+esriSat.addTo(map);
+L.control.layers({'Esri Satellite (basemap)':esriSat,'OpenStreetMap':osm}).addTo(map);
+
+// date default = 2 days ago (near-real-time latency safety margin)
+function isoDate(d){ return d.toISOString().slice(0,10); }
+const today = new Date();
+const defaultImgDate = new Date(today); defaultImgDate.setDate(today.getDate()-2);
+document.getElementById('imgDate').value = isoDate(defaultImgDate);
+document.getElementById('imgDate').max = isoDate(today);
+
+function gibsUrl(layerId, matrixSet, ext, date){
+  return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layerId}/default/${date}/${matrixSet}/{z}/{y}/{x}.${ext}`;
+}
+function buildGibsLayers(){
+  const date = document.getElementById('imgDate').value || isoDate(defaultImgDate);
+  if(state.layers.trueColor) map.removeLayer(state.layers.trueColor);
+  if(state.layers.thermal) map.removeLayer(state.layers.thermal);
+  if(state.layers.ndvi) map.removeLayer(state.layers.ndvi);
+
+  state.layers.trueColor = L.tileLayer(gibsUrl('MODIS_Terra_CorrectedReflectance_TrueColor','GoogleMapsCompatible_Level9','jpg',date), {
+    maxNativeZoom:9, maxZoom:18, tileSize:256, opacity: opacityVal(), crossOrigin:true,
+    attribution:'NASA GIBS / MODIS Terra'
+  });
+  state.layers.thermal = L.tileLayer(gibsUrl('MODIS_Terra_Land_Surface_Temp_Day','GoogleMapsCompatible_Level7','png',date), {
+    maxNativeZoom:7, maxZoom:18, tileSize:256, opacity: opacityVal(), crossOrigin:true,
+    attribution:'NASA GIBS / MODIS LST'
+  });
+  state.layers.ndvi = L.tileLayer(gibsUrl('MODIS_Terra_NDVI_8Day','GoogleMapsCompatible_Level9','png',date), {
+    maxNativeZoom:9, maxZoom:18, tileSize:256, opacity: opacityVal(), crossOrigin:true,
+    attribution:'NASA GIBS / MODIS NDVI 8-Day'
+  });
+  applyLayerToggles();
+}
+function opacityVal(){ return (+document.getElementById('opacitySlider').value)/100; }
+function applyLayerToggles(){
+  const t=document.getElementById('layerTrue').checked;
+  const th=document.getElementById('layerThermal').checked;
+  const nd=document.getElementById('layerNdvi').checked;
+  [['trueColor',t],['thermal',th],['ndvi',nd]].forEach(([k,on])=>{
+    const l = state.layers[k];
+    if(!l) return;
+    if(on && !map.hasLayer(l)) l.addTo(map);
+    if(!on && map.hasLayer(l)) map.removeLayer(l);
+  });
+}
+document.getElementById('layerTrue').addEventListener('change', applyLayerToggles);
+document.getElementById('layerThermal').addEventListener('change', applyLayerToggles);
+document.getElementById('layerNdvi').addEventListener('change', ()=>{ applyLayerToggles(); if(document.getElementById('layerNdvi').checked) estimateNdviFromTile(); });
+document.getElementById('opacitySlider').addEventListener('input', ()=>{
+  Object.values(state.layers).forEach(l=>l && l.setOpacity(opacityVal()));
+});
+document.getElementById('imgDate').addEventListener('change', ()=>{ buildGibsLayers(); if(document.getElementById('layerNdvi').checked) estimateNdviFromTile(); });
+buildGibsLayers();
+
+/* ============================= FIELD SELECTION ============================= */
+document.getElementById('pinModeBtn').addEventListener('click', ()=>{
+  state.fieldMode='pin'; map.getContainer().classList.add('crosshair');
+  toast('Click anywhere on the map to drop your field pin.');
+});
+document.getElementById('drawModeBtn').addEventListener('click', ()=>{
+  state.fieldMode='draw'; state.polyPoints=[]; map.getContainer().classList.add('crosshair');
+  if(state.polygon){ map.removeLayer(state.polygon); state.polygon=null; }
+  toast('Click each corner of your field, then press "Finish shape".');
+});
+document.getElementById('finishDrawBtn').addEventListener('click', finishDraw);
+document.getElementById('clearBtn').addEventListener('click', clearField);
+
+map.on('click', (e)=>{
+  if(state.fieldMode==='pin'){
+    setPin(e.latlng.lat, e.latlng.lng);
+    state.fieldMode=null; map.getContainer().classList.remove('crosshair');
+  } else if(state.fieldMode==='draw'){
+    state.polyPoints.push(e.latlng);
+    if(state.polygon) map.removeLayer(state.polygon);
+    state.polygon = L.polygon(state.polyPoints, {color:'#1e7a3d'}).addTo(map);
+  }
+});
+
+function setPin(lat,lng){
+  if(state.marker) map.removeLayer(state.marker);
+  if(state.polygon){ map.removeLayer(state.polygon); state.polygon=null; }
+  state.marker = L.marker([lat,lng]).addTo(map);
+  state.center = {lat,lng};
+  state.areaHa = null;
+  map.setView([lat,lng], Math.max(map.getZoom(),13));
+  document.getElementById('fieldInfo').innerHTML = `Pin set at <b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b>. Area unknown (draw a boundary for area).`;
+  onFieldReady();
+}
+
+function finishDraw(){
+  if(state.polyPoints.length<3){ toast('Add at least 3 points to form a field boundary.'); return; }
+  map.getContainer().classList.remove('crosshair');
+  state.fieldMode=null;
+  const latlngs = state.polyPoints;
+  const centroid = polygonCentroid(latlngs);
+  const area = polygonAreaHectares(latlngs);
+  if(state.marker) map.removeLayer(state.marker);
+  state.marker = L.marker(centroid).addTo(map);
+  state.center = {lat:centroid.lat, lng:centroid.lng};
+  state.areaHa = area;
+  document.getElementById('fieldInfo').innerHTML = `Boundary set — <b>${area.toFixed(2)} hectares</b> (${(area*2.471).toFixed(2)} acres). Centroid ${centroid.lat.toFixed(5)}, ${centroid.lng.toFixed(5)}.`;
+  onFieldReady();
+}
+
+function clearField(){
+  if(state.marker) map.removeLayer(state.marker);
+  if(state.polygon) map.removeLayer(state.polygon);
+  state.marker=null; state.polygon=null; state.polyPoints=[]; state.center=null; state.areaHa=null;
+  document.getElementById('fieldInfo').textContent='No field selected yet.';
+  resetPanels();
+}
+
+function polygonCentroid(latlngs){
+  let lat=0,lng=0;
+  latlngs.forEach(p=>{lat+=p.lat;lng+=p.lng;});
+  return {lat:lat/latlngs.length, lng:lng/latlngs.length};
+}
+// Equirectangular-projection shoelace area — accurate for field-sized polygons (< a few km across)
+function polygonAreaHectares(latlngs){
+  const R=6378137;
+  const lat0 = latlngs.reduce((s,p)=>s+p.lat,0)/latlngs.length * Math.PI/180;
+  const pts = latlngs.map(p=>{
+    const x = R*(p.lng*Math.PI/180)*Math.cos(lat0);
+    const y = R*(p.lat*Math.PI/180);
+    return [x,y];
+  });
+  let a=0;
+  for(let i=0;i<pts.length;i++){
+    const [x1,y1]=pts[i], [x2,y2]=pts[(i+1)%pts.length];
+    a += (x1*y2 - x2*y1);
+  }
+  const areaM2 = Math.abs(a)/2;
+  return areaM2/10000; // hectares
+}
+
+/* ============================= REAL GPS + REVERSE GEOCODING ============================= */
+document.getElementById('gpsBtn').addEventListener('click', ()=>{
+  if(!navigator.geolocation){ toast('This browser does not support the Geolocation API.'); return; }
+  document.getElementById('gpsStatus').textContent = 'Requesting device GPS permission…';
+  showProcessing('Requesting device GPS permission…');
+  navigator.geolocation.getCurrentPosition(async (pos)=>{
+    const c = pos.coords;
+    state.gps = {
+      lat:c.latitude, lng:c.longitude, altitude:c.altitude, accuracy:c.accuracy,
+      altitudeAccuracy:c.altitudeAccuracy, heading:c.heading, speed:c.speed, timestamp:pos.timestamp
+    };
+    document.getElementById('gpsStatus').textContent = 'Live GPS fix acquired (browser Geolocation API).';
+    document.getElementById('gpsStats').innerHTML = `
+      <div class="box">Latitude<b>${c.latitude.toFixed(6)}</b></div>
+      <div class="box">Longitude<b>${c.longitude.toFixed(6)}</b></div>
+      <div class="box">Altitude<b>${c.altitude!=null? c.altitude.toFixed(1)+' m':'not available'}</b></div>
+      <div class="box">Accuracy<b>±${c.accuracy.toFixed(0)} m</b></div>
+      <div class="box">Heading<b>${c.heading!=null? c.heading.toFixed(0)+'°':'n/a (stationary)'}</b></div>
+      <div class="box">Speed<b>${c.speed!=null? c.speed.toFixed(1)+' m/s':'n/a'}</b></div>
+    `;
+    hideProcessing('GPS fix acquired ✓');
+    setPin(c.latitude, c.longitude);
+    reverseGeocode(c.latitude, c.longitude);
+  }, (err)=>{
+    document.getElementById('gpsStatus').textContent = 'GPS error: '+err.message+' (permission denied, or no GPS hardware/signal — try again outdoors or allow location access).';
+    hideProcessing('GPS unavailable: '+err.message);
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+});
+
+async function reverseGeocode(lat,lng){
+  document.getElementById('reverseGeo').textContent = 'Looking up address (OpenStreetMap Nominatim)…';
+  showProcessing('Looking up address…');
+  stepProcessing('OpenStreetMap Nominatim reverse geocoding');
+  try{
+    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`, {}, 10000);
+    const data = await res.json();
+    state.reverseGeo = data.address || {};
+    const a = state.reverseGeo;
+    const village = a.village || a.hamlet || a.town || a.suburb || '—';
+    document.getElementById('reverseGeo').innerHTML = `<b>Address:</b> ${village}, ${a.county||a.state_district||'—'} district, ${a.state||'—'}, ${a.country||'—'} · Pincode: ${a.postcode||'—'}`;
+    hideProcessing('Address resolved ✓');
+  }catch(err){
+    document.getElementById('reverseGeo').textContent = 'Reverse geocoding unavailable right now (network/CORS) — coordinates are still recorded above.';
+    hideProcessing('Reverse geocoding unavailable (network/CORS)');
+  }
+}
+
+/* ============================= MULTI-FARM MANAGER (real localStorage persistence) ============================= */
+function refreshFarmList(){
+  const sel = document.getElementById('farmList');
+  const farms = loadFarms();
+  sel.innerHTML = farms.map(f=>`<option value="${f.id}">${f.name} — ${new Date(f.savedAt).toLocaleDateString()}</option>`).join('') || '<option disabled>No saved farms yet</option>';
+}
+document.getElementById('saveFarmBtn').addEventListener('click', ()=>{
+  const name = document.getElementById('farmNameInput').value.trim();
+  if(!name){ toast('Enter a farm name first.'); return; }
+  if(!state.center){ toast('Select a field location first (pin, draw, or GPS).'); return; }
+  const farms = loadFarms();
+  const farm = {
+    id: 'farm_'+Date.now(), name, center: state.center, areaHa: state.areaHa,
+    polyPoints: state.polyPoints.length? state.polyPoints.map(p=>({lat:p.lat,lng:p.lng})) : null,
+    crop: document.getElementById('cropSelect').value, stage: document.getElementById('stageSelect').value,
+    reverseGeo: state.reverseGeo, savedAt: Date.now()
+  };
+  farms.push(farm); saveFarms(farms);
+  state.currentFarmId = farm.id;
+  document.getElementById('farmNameInput').value='';
+  refreshFarmList();
+  toast(`Farm "${name}" saved locally.`);
+});
+document.getElementById('loadFarmBtn').addEventListener('click', ()=>{
+  const sel = document.getElementById('farmList');
+  const id = sel.value;
+  const farms = loadFarms();
+  const farm = farms.find(f=>f.id===id);
+  if(!farm){ toast('Select a farm from the list first.'); return; }
+  state.currentFarmId = farm.id;
+  document.getElementById('cropSelect').value = farm.crop || 'rice';
+  document.getElementById('stageSelect').value = farm.stage || 'vegetative';
+  if(farm.polyPoints){
+    state.polyPoints = farm.polyPoints.map(p=>L.latLng(p.lat,p.lng));
+    if(state.polygon) map.removeLayer(state.polygon);
+    state.polygon = L.polygon(state.polyPoints, {color:'#1e7a3d'}).addTo(map);
+    state.areaHa = farm.areaHa;
+    if(state.marker) map.removeLayer(state.marker);
+    state.marker = L.marker(farm.center).addTo(map);
+    state.center = farm.center;
+    map.setView(farm.center, 14);
+    document.getElementById('fieldInfo').innerHTML = `Loaded "${farm.name}" — ${farm.areaHa? farm.areaHa.toFixed(2)+' ha':'area unknown'}.`;
+  } else {
+    setPin(farm.center.lat, farm.center.lng);
+  }
+  renderHistoryChart();
+  toast(`Loaded farm "${farm.name}".`);
+  onFieldReady();
+});
+document.getElementById('deleteFarmBtn').addEventListener('click', ()=>{
+  const sel = document.getElementById('farmList');
+  const id = sel.value;
+  let farms = loadFarms();
+  const farm = farms.find(f=>f.id===id);
+  farms = farms.filter(f=>f.id!==id);
+  saveFarms(farms); refreshFarmList();
+  if(farm) toast(`Deleted "${farm.name}".`);
+});
+refreshFarmList();
+
+/* ============================= SEARCH (Nominatim) ============================= */
+document.getElementById('searchBtn').addEventListener('click', doSearch);
+document.getElementById('searchBox').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+async function doSearch(){
+  const q = document.getElementById('searchBox').value.trim();
+  if(!q) return;
+  const box = document.getElementById('searchResults');
+  box.textContent='Searching…';
+  showProcessing('Searching for "'+q+'"…');
+  stepProcessing('OpenStreetMap Nominatim place search');
+  try{
+    const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, {}, 10000);
+    const data = await res.json();
+    if(!data.length){ box.textContent='No results found.'; hideProcessing('No results for "'+q+'"'); return; }
+    box.innerHTML='';
+    data.forEach(r=>{
+      const a=document.createElement('div');
+      a.innerHTML = `<a class="linkbtn">${r.display_name}</a>`;
+      a.querySelector('a').addEventListener('click', ()=>{
+        map.setView([+r.lat,+r.lon], 13);
+        box.textContent='';
+      });
+      box.appendChild(a);
+    });
+    hideProcessing(`Found ${data.length} result(s) ✓`);
+  }catch(err){
+    box.textContent='Search unavailable right now (network/CORS). You can still click the map directly.';
+    hideProcessing('Search unavailable (network/CORS)');
+  }
+}
+
+/* ============================= WEATHER + SOIL (Open-Meteo) ============================= */
+async function fetchWeather(lat,lng,gen){
+  gen = gen!=null ? gen : fieldGen;
+  setStatus('Fetching live weather…');
+  showProcessing('Fetching live weather & soil data…');
+  stepProcessing('Open-Meteo API — temperature, humidity, rainfall, soil moisture');
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}`+
+    `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m`+
+    `&hourly=soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_temperature_0cm,et0_fao_evapotranspiration`+
+    `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,et0_fao_evapotranspiration`+
+    `&timezone=auto&forecast_days=7`;
+  try{
+    const res = await fetchWithTimeout(url, {}, 12000);
+    if(gen !== fieldGen) return null; // a newer field selection started while this was in flight — drop it silently
+    if(!res.ok) throw new Error('bad response');
+    const data = await res.json();
+    if(gen !== fieldGen) return null;
+    state.weather = data;
+    renderWeather(data);
+    setStatus('Live');
+    hideProcessing('Weather & soil data updated ✓');
+    recompute(); // weather/soil arrived after the initial synchronous recompute() in onFieldReady() — recompute now with real data
+    return data;
+  }catch(err){
+    if(gen !== fieldGen) return null; // superseded by a newer selection — don't clobber its UI with our stale error
+    setStatus('Weather unavailable');
+    hideProcessing(err.name==='AbortError' ? 'Weather request timed out (12s) — check internet connection' : 'Weather fetch failed — check internet connection');
+    toast('Could not reach Open-Meteo (check internet connection). Other features still work.');
+    recompute(); // still refresh the UI so the user isn't stuck looking at a stale/empty result
+    return null;
+  }
+}
+
+function renderWeather(d){
+  const cur = d.current || {};
+  const hourlyIdx = 0;
+  const soilM = d.hourly?.soil_moisture_0_to_1cm?.[hourlyIdx];
+  const soilT = d.hourly?.soil_temperature_0cm?.[hourlyIdx];
+  const grid = document.getElementById('weatherStats');
+  grid.innerHTML = `
+    <div class="box">Air temp<b>${fmt(cur.temperature_2m,'°C')}</b></div>
+    <div class="box">Humidity<b>${fmt(cur.relative_humidity_2m,'%')}</b></div>
+    <div class="box">Wind<b>${fmt(cur.wind_speed_10m,' km/h')}</b></div>
+    <div class="box">Rain now<b>${fmt(cur.precipitation,' mm')}</b></div>
+    <div class="box">Soil moisture (0–7cm)<b>${soilM!=null?(soilM*100).toFixed(1)+'%':'--'}</b></div>
+    <div class="box">Soil temp<b>${fmt(soilT,'°C')}</b></div>
+  `;
+  drawForecastChart(d);
+}
+function fmt(v,unit){ return (v===undefined||v===null)?'--':(Math.round(v*10)/10)+unit; }
+
+let forecastChart=null;
+function drawForecastChart(d){
+  const ctx = document.getElementById('forecastChart').getContext('2d');
+  const labels = d.daily.time;
+  const rain = d.daily.precipitation_sum;
+  const tmax = d.daily.temperature_2m_max;
+  if(forecastChart) forecastChart.destroy();
+  forecastChart = new Chart(ctx,{
+    type:'bar',
+    data:{ labels, datasets:[
+      {type:'bar', label:'Rain (mm)', data:rain, backgroundColor:'#6fb6e0', yAxisID:'y'},
+      {type:'line', label:'Max temp (°C)', data:tmax, borderColor:'#c98a1a', yAxisID:'y1', tension:.3}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:10}}}},
+      scales:{
+        y:{position:'left', title:{display:true,text:'mm',font:{size:10}}},
+        y1:{position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'°C',font:{size:10}}}
+      }
+    }
+  });
+}
+
+/* ============================= NDVI ESTIMATE FROM GIBS TILE COLOR ============================= */
+function lonLatToTile(lon, lat, zoom){
+  const n = Math.pow(2, zoom);
+  const x = (lon+180)/360*n;
+  const latRad = lat*Math.PI/180;
+  const y = (1-Math.log(Math.tan(latRad)+1/Math.cos(latRad))/Math.PI)/2*n;
+  return {x, y, tx:Math.floor(x), ty:Math.floor(y), px:Math.floor((x-Math.floor(x))*256), py:Math.floor((y-Math.floor(y))*256)};
+}
+
+async function estimateNdviFromTile(gen){
+  gen = gen!=null ? gen : fieldGen;
+  if(!state.center){ return; }
+  showProcessing('Reading NDVI from satellite tile…');
+  stepProcessing('NASA GIBS MODIS NDVI 8-Day layer');
+  const zoom = 9;
+  const date = document.getElementById('imgDate').value || isoDate(defaultImgDate);
+  const t = lonLatToTile(state.center.lng, state.center.lat, zoom);
+  const url = gibsUrl('MODIS_Terra_NDVI_8Day','GoogleMapsCompatible_Level9','png',date)
+    .replace('{z}',zoom).replace('{y}',t.ty).replace('{x}',t.tx);
+  try{
+    const img = await loadImageWithTimeout(url, 12000); // guaranteed to resolve or reject within 12s — never hangs the status box
+    if(gen !== fieldGen) return; // superseded by a newer field selection — discard this stale result
+    const c = document.createElement('canvas'); c.width=256; c.height=256;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img,0,0);
+    const win = 6;
+    const data = ctx.getImageData(Math.max(0,t.px-win), Math.max(0,t.py-win), win*2, win*2).data;
+    let r=0,g=0,b=0,n=0,transparent=0;
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]<10){ transparent++; continue; }
+      r+=data[i]; g+=data[i+1]; b+=data[i+2]; n++;
+    }
+    if(n===0){ state.ndviEstimate=null; toast('No NDVI imagery for that date/location (cloud cover or ocean). Try another date.'); hideProcessing('No NDVI imagery for that date/location'); recompute(); return; }
+    r/=n; g/=n; b/=n;
+    // GIBS NDVI colormap runs brown(low)->yellow->green(high). Approx greenness-based score, clamped 0..1.
+    const greenness = (g - (r+b)/2) / 255; // -0.5..0.5 roughly
+    let est = 0.5 + greenness; // shift to ~0..1
+    est = Math.max(0, Math.min(1, est));
+    state.ndviEstimate = est;
+    hideProcessing('NDVI estimate updated ✓');
+    recompute();
+  }catch(err){
+    if(gen !== fieldGen) return; // superseded — don't clobber a newer selection's UI with our stale timeout/error
+    state.ndviEstimate = null;
+    toast('Could not load NDVI tile (network/CORS/timeout). Using soil & weather data only for scoring.');
+    hideProcessing('NDVI tile unavailable (network/CORS/timeout)');
+    recompute();
+  }
+}
+
+/* ============================= IMAGE LAB: real pixel-level processing ============================= */
+// -- Contained processing indicator (fixed-size box, no page jump) --
+function showProcessing(label){
+  const box = document.getElementById('processBox');
+  box.classList.add('busy');
+  document.getElementById('processLabel').textContent = label;
+  document.getElementById('processSteps').textContent = '';
+  const dz = document.getElementById('dropZone');
+  if(dz){ dz.style.pointerEvents='none'; dz.style.opacity='0.6'; }
+}
+function stepProcessing(text){
+  document.getElementById('processSteps').textContent = text;
+}
+function hideProcessing(doneLabel){
+  document.getElementById('processBox').classList.remove('busy');
+  document.getElementById('processLabel').textContent = doneLabel || 'Ready — waiting for input';
+  document.getElementById('processSteps').textContent = '';
+  const dz = document.getElementById('dropZone');
+  if(dz){ dz.style.pointerEvents='auto'; dz.style.opacity='1'; }
+}
+function yieldToUI(){ return new Promise(r=>setTimeout(r,0)); }
+
+// -- Input wiring: click / drag-drop / paste / camera / batch --
+const dropZone = document.getElementById('dropZone');
+const photoInput = document.getElementById('photoInput');
+dropZone.addEventListener('click', ()=>photoInput.click());
+photoInput.addEventListener('change', e=>handleFiles(e.target.files));
+['dragover','dragenter'].forEach(ev=>dropZone.addEventListener(ev, e=>{e.preventDefault(); dropZone.style.background='var(--green-light)';}));
+['dragleave','drop'].forEach(ev=>dropZone.addEventListener(ev, e=>{e.preventDefault(); dropZone.style.background='';}));
+dropZone.addEventListener('drop', e=>{ e.preventDefault(); if(e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+document.addEventListener('paste', e=>{
+  const items = e.clipboardData?.items || [];
+  const files = [];
+  for(const it of items){ if(it.type.indexOf('image')===0) files.push(it.getAsFile()); }
+  if(files.length) handleFiles(files);
+});
+
+document.getElementById('noiseReduceToggle').addEventListener('click', (e)=>{
+  state.noiseReduce = !state.noiseReduce;
+  e.target.textContent = 'Noise reduction: ' + (state.noiseReduce?'ON':'OFF');
+});
+
+// Camera capture (real getUserMedia device camera, not a stock photo)
+let camStream=null;
+document.getElementById('cameraBtn').addEventListener('click', async ()=>{
+  const video = document.getElementById('camVideo');
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    video.srcObject = camStream;
+    video.style.display='block';
+    document.getElementById('camSnapBtn').classList.remove('hidden');
+  }catch(err){ toast('Camera access denied or unavailable: '+err.message); }
+});
+document.getElementById('camSnapBtn').addEventListener('click', ()=>{
+  const video = document.getElementById('camVideo');
+  const c = document.createElement('canvas'); c.width=video.videoWidth; c.height=video.videoHeight;
+  c.getContext('2d').drawImage(video,0,0);
+  c.toBlob(blob=>{
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+    video.style.display='none'; document.getElementById('camSnapBtn').classList.add('hidden');
+    handleFiles([new File([blob],'camera-capture.png',{type:'image/png'})]);
+  });
+});
+
+// Tabs
+document.querySelectorAll('.tabbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tabbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    ['veg','seg','edge','hist','dl'].forEach(t=>{
+      document.getElementById('tab'+t[0].toUpperCase()+t.slice(1)).classList.toggle('hidden', t!==btn.dataset.tab);
+    });
+    if(btn.dataset.tab==='dl') runObjectDetection();
+  });
+});
+
+async function handleFiles(fileList){
+  const files = Array.from(fileList);
+  if(!files.length) return;
+  showProcessing(files.length>1 ? `Processing ${files.length} images…` : `Processing ${files[0].name}…`);
+  document.getElementById('batchInfo').textContent = files.length>1 ? `Batch: processing ${files.length} files…` : '';
+  const results = [];
+  let idx=0;
+  for(const file of files){
+    idx++;
+    stepProcessing(`(${idx}/${files.length}) ${file.name}`);
+    await yieldToUI();
+    const isTiff = /\.tiff?$/i.test(file.name) || file.type==='image/tiff';
+    if(isTiff && window.GeoTIFF){
+      try{ results.push(await processGeoTiff(file)); }
+      catch(err){ toast('GeoTIFF read failed for '+file.name+': '+err.message); }
+    } else {
+      try{ results.push(await processRgbImage(file)); }
+      catch(err){ toast('Image processing failed for '+file.name+': '+err.message); }
+    }
+  }
+  hideProcessing();
+  if(files.length>1 && results.length){
+    const avgHealthy = results.reduce((s,r)=>s+(r.pctHealthy||0),0)/results.length;
+    document.getElementById('batchInfo').innerHTML = `Batch complete: ${results.length} images. Average healthy-vegetation % across batch: <b>${avgHealthy.toFixed(1)}%</b>. Canvases below show the last file (<b>${files[files.length-1].name}</b>).`;
+    if(results.length===2){
+      const delta = (results[1].pctHealthy - results[0].pctHealthy);
+      document.getElementById('batchInfo').innerHTML += `<br>Before → After comparison: healthy vegetation changed by <b style="color:${delta<0?'#c1362b':'#1e7a3d'}">${delta>=0?'+':''}${delta.toFixed(1)} percentage points</b> between the two uploaded images.`;
+    }
+  }
+  recompute();
+}
+
+// -- Real RGB pipeline: histogram, HSV, Sobel edges, k-means segmentation, VARI vegetation index --
+async function processRgbImage(file){
+  stepProcessing('Loading image…'); await yieldToUI();
+  const img = await loadImageFromFile(file);
+  const maxW = 480;
+  const scale = Math.min(1, maxW/img.width);
+  const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+  const pc = document.getElementById('photoCanvas'); pc.width=w; pc.height=h;
+  const pctx = pc.getContext('2d'); pctx.drawImage(img,0,0,w,h);
+  let imgData = pctx.getImageData(0,0,w,h);
+  if(state.noiseReduce){ stepProcessing('Applying median noise filter…'); await yieldToUI(); imgData = medianFilter3x3(imgData); }
+
+  stepProcessing('Computing vegetation index (VARI)…'); await yieldToUI();
+  const veg = computeVegetationHeatmap(imgData, w, h);
+  stepProcessing('Building RGB histogram…'); await yieldToUI();
+  const hist = computeHistogram(imgData);
+  drawHistogram(hist);
+  stepProcessing('Running Sobel edge/texture detection…'); await yieldToUI();
+  const edge = sobelEdges(imgData, w, h);
+  stepProcessing('Running k-means segmentation (4 clusters)…'); await yieldToUI();
+  const km = kMeansSegment(imgData, w, h, 4);
+  stepProcessing('Finalizing results…'); await yieldToUI();
+
+  state.photoStats = veg.stats;
+  state.kmeans = km;
+  state.msIndices = null; // pure RGB photo -> no true multispectral
+  document.getElementById('photoGridWrap').style.display='block';
+  document.getElementById('msSource').innerHTML = `<b>Source:</b> RGB photo (${file.name}) — vegetation index is an <b>estimate</b> (VARI, visible-light only). Texture/edge score: ${edge.textureScore.toFixed(1)} (0=smooth,100=highly textured). Segmentation confidence: ${km.confidence.toFixed(0)}%.`;
+  renderPhotoStats(veg.stats, km);
+  renderExplainability(veg, edge, km, null);
+  return veg.stats;
+}
+
+function loadImageFromFile(file){
+  return new Promise((resolve,reject)=>{
+    const img = new Image();
+    img.onload=()=>resolve(img);
+    img.onerror=reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function computeVegetationHeatmap(imgData, w, h){
+  const hc = document.getElementById('heatCanvas'); hc.width=w; hc.height=h;
+  const hctx = hc.getContext('2d');
+  const out = hctx.createImageData(w,h);
+  const d = imgData.data, o = out.data;
+  let healthy=0, stressed=0, bare=0, water=0, total=0, variSum=0;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i], g=d[i+1], b=d[i+2];
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    const sat = max===0?0:(max-min)/max;
+    const vari = (g - r) / (g + r - b + 0.0001);
+    variSum += vari; total++;
+    let col;
+    if(sat<0.12 && (r+g+b)/3>150){ col=[200,200,200]; }
+    else if(b>r && b>g && sat>0.15){ water++; col=[60,120,220]; }
+    else if(vari>0.1){ healthy++; col=[30,150,60]; }
+    else if(vari>-0.05){ stressed++; col=[220,170,40]; }
+    else { bare++; col=[150,90,50]; }
+    o[i]=col[0]; o[i+1]=col[1]; o[i+2]=col[2]; o[i+3]=180;
+  }
+  hctx.putImageData(out,0,0);
+  const stats = {
+    pctHealthy: healthy/total*100, pctStressed: stressed/total*100,
+    pctBare: bare/total*100, pctWater: water/total*100, avgVari: variSum/total
+  };
+  document.getElementById('photoStats').innerHTML = ''; // filled by renderPhotoStats
+  return {stats};
+}
+
+function renderPhotoStats(stats, km){
+  document.getElementById('photoStats').innerHTML = `
+    <div class="box">Healthy vegetation (VARI)<b style="color:#1e7a3d">${stats.pctHealthy.toFixed(1)}%</b></div>
+    <div class="box">Stressed / yellowing<b style="color:#c98a1a">${stats.pctStressed.toFixed(1)}%</b></div>
+    <div class="box">Bare soil<b style="color:#8a5a32">${stats.pctBare.toFixed(1)}%</b></div>
+    <div class="box">Water / waterlogged<b style="color:#3c78dc">${stats.pctWater.toFixed(1)}%</b></div>
+    ${km? `<div class="box">k-means vegetation cluster<b style="color:#1e7a3d">${(km.labelPct.vegetation||0).toFixed(1)}%</b></div>
+    <div class="box">Segmentation confidence<b>${km.confidence.toFixed(0)}%</b></div>`:''}
+  `;
+}
+
+// Real per-channel histogram (256 bins)
+function computeHistogram(imgData){
+  const bins = {r:new Array(256).fill(0), g:new Array(256).fill(0), b:new Array(256).fill(0)};
+  const d = imgData.data;
+  for(let i=0;i<d.length;i+=4){ bins.r[d[i]]++; bins.g[d[i+1]]++; bins.b[d[i+2]]++; }
+  return bins;
+}
+function drawHistogram(bins){
+  const c = document.getElementById('histCanvas'); c.width=440; c.height=180;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  const maxV = Math.max(...bins.r, ...bins.g, ...bins.b) || 1;
+  ['r','g','b'].forEach((ch,idx)=>{
+    const color = ch==='r'?'rgba(200,40,40,.6)':ch==='g'?'rgba(30,150,60,.6)':'rgba(40,90,200,.6)';
+    ctx.fillStyle=color;
+    ctx.beginPath();
+    bins[ch].forEach((v,x)=>{
+      const hgt = (v/maxV)*c.height;
+      ctx.rect(x*(c.width/256), c.height-hgt, c.width/256, hgt);
+    });
+    ctx.fill();
+  });
+}
+
+// Real Sobel edge detection (3x3 convolution) -> also yields a texture score
+function sobelEdges(imgData, w, h){
+  const gray = new Float32Array(w*h);
+  const d = imgData.data;
+  for(let i=0;i<w*h;i++){ gray[i] = 0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]; }
+  const gx = [-1,0,1,-2,0,2,-1,0,1], gy = [-1,-2,-1,0,0,0,1,2,1];
+  const ec = document.getElementById('edgeCanvas'); ec.width=w; ec.height=h;
+  const ectx = ec.getContext('2d');
+  const out = ectx.createImageData(w,h);
+  let sum=0, count=0;
+  for(let y=1;y<h-1;y++){
+    for(let x=1;x<w-1;x++){
+      let sx=0, sy=0, k=0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+        const v = gray[(y+dy)*w+(x+dx)];
+        sx += v*gx[k]; sy += v*gy[k]; k++;
+      }
+      const mag = Math.min(255, Math.sqrt(sx*sx+sy*sy));
+      const idx=(y*w+x)*4;
+      out.data[idx]=out.data[idx+1]=out.data[idx+2]=mag; out.data[idx+3]=255;
+      sum+=mag; count++;
+    }
+  }
+  ectx.putImageData(out,0,0);
+  return { textureScore: (sum/count)/255*100 };
+}
+
+// Real median filter (noise reduction), 3x3 window per channel
+function medianFilter3x3(imgData){
+  const {width:w, height:h, data:d} = imgData;
+  const out = new Uint8ClampedArray(d.length);
+  const win = [];
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      for(let c=0;c<3;c++){
+        win.length=0;
+        for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+          const yy=Math.min(h-1,Math.max(0,y+dy)), xx=Math.min(w-1,Math.max(0,x+dx));
+          win.push(d[(yy*w+xx)*4+c]);
+        }
+        win.sort((a,b)=>a-b);
+        out[(y*w+x)*4+c] = win[4];
+      }
+      out[(y*w+x)*4+3] = d[(y*w+x)*4+3];
+    }
+  }
+  return new ImageData(out, w, h);
+}
+
+// Real unsupervised k-means clustering in RGB space (Lloyd's algorithm) — genuine ML, not a lookup table
+function kMeansSegment(imgData, w, h, k){
+  const d = imgData.data;
+  const n = w*h;
+  const pixels = new Array(n);
+  for(let i=0;i<n;i++) pixels[i] = [d[i*4], d[i*4+1], d[i*4+2]];
+  // deterministic seeded init: pick k evenly spaced pixels
+  let centroids = [];
+  for(let c=0;c<k;c++) centroids.push(pixels[Math.floor(c*n/k)].slice());
+  let assign = new Int32Array(n);
+  for(let iter=0; iter<8; iter++){
+    for(let i=0;i<n;i++){
+      let best=0, bestD=Infinity;
+      for(let c=0;c<k;c++){
+        const dr=pixels[i][0]-centroids[c][0], dg=pixels[i][1]-centroids[c][1], db=pixels[i][2]-centroids[c][2];
+        const dist = dr*dr+dg*dg+db*db;
+        if(dist<bestD){ bestD=dist; best=c; }
+      }
+      assign[i]=best;
+    }
+    const sums = Array.from({length:k},()=>[0,0,0,0]);
+    for(let i=0;i<n;i++){ const c=assign[i]; sums[c][0]+=pixels[i][0]; sums[c][1]+=pixels[i][1]; sums[c][2]+=pixels[i][2]; sums[c][3]++; }
+    centroids = sums.map(s=> s[3]>0 ? [s[0]/s[3], s[1]/s[3], s[2]/s[3]] : [0,0,0]);
+  }
+  // label clusters from their real centroid colors
+  const counts = new Array(k).fill(0);
+  for(let i=0;i<n;i++) counts[assign[i]]++;
+  const labels = centroids.map(([r,g,b])=>{
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    const sat = max===0?0:(max-min)/max;
+    const bright=(r+g+b)/3;
+    if(sat<0.12 && bright>170) return 'cloud_or_bright_soil';
+    if(sat<0.12 && bright<70) return 'shadow';
+    if(b>r && b>g) return 'water';
+    if(g>r && g>b) return 'vegetation';
+    return 'bare_soil';
+  });
+  const labelPct = {};
+  labels.forEach((lab,c)=>{ labelPct[lab] = (labelPct[lab]||0) + counts[c]/n*100; });
+  // simple real confidence measure: ratio of between-cluster variance to total variance (like a variance-ratio criterion)
+  const grandMean = [0,0,0];
+  for(let i=0;i<n;i++){ grandMean[0]+=pixels[i][0]; grandMean[1]+=pixels[i][1]; grandMean[2]+=pixels[i][2]; }
+  grandMean[0]/=n; grandMean[1]/=n; grandMean[2]/=n;
+  let totalVar=0, betweenVar=0;
+  for(let i=0;i<n;i++){
+    const dr=pixels[i][0]-grandMean[0], dg=pixels[i][1]-grandMean[1], db=pixels[i][2]-grandMean[2];
+    totalVar += dr*dr+dg*dg+db*db;
+  }
+  for(let c=0;c<k;c++){
+    const dr=centroids[c][0]-grandMean[0], dg=centroids[c][1]-grandMean[1], db=centroids[c][2]-grandMean[2];
+    betweenVar += counts[c]*(dr*dr+dg*dg+db*db);
+  }
+  const confidence = totalVar>0 ? Math.min(99, (betweenVar/totalVar)*100) : 50;
+
+  // Real connected-component blob count on the vegetation mask (flood-fill/BFS) — approximates distinct
+  // canopy clumps (useful for orchard/tree-crop photos). Not a per-tree-verified detector.
+  const isVeg = new Uint8Array(n);
+  for(let i=0;i<n;i++) isVeg[i] = labels[assign[i]]==='vegetation' ? 1 : 0;
+  const visited = new Uint8Array(n);
+  let blobCount = 0;
+  const minBlobPixels = Math.max(9, Math.floor(n*0.0008));
+  const stack = [];
+  for(let start=0; start<n; start++){
+    if(!isVeg[start] || visited[start]) continue;
+    stack.length=0; stack.push(start); visited[start]=1;
+    let size=0;
+    while(stack.length){
+      const p = stack.pop(); size++;
+      const px=p%w, py=(p/w)|0;
+      const neigh = [p-1,p+1,p-w,p+w];
+      for(const q of neigh){
+        if(q<0||q>=n) continue;
+        const qx=q%w;
+        if(Math.abs(qx-px)>1) continue; // avoid row-wrap
+        if(!visited[q] && isVeg[q]){ visited[q]=1; stack.push(q); }
+      }
+    }
+    if(size>=minBlobPixels) blobCount++;
+  }
+
+  // draw segmentation canvas
+  const sc = document.getElementById('segCanvas'); sc.width=w; sc.height=h;
+  const sctx = sc.getContext('2d');
+  const out = sctx.createImageData(w,h);
+  const palette = {vegetation:[30,150,60], water:[60,120,220], bare_soil:[150,90,50], shadow:[60,60,60], cloud_or_bright_soil:[210,210,190]};
+  for(let i=0;i<n;i++){
+    const col = palette[labels[assign[i]]] || [128,128,128];
+    out.data[i*4]=col[0]; out.data[i*4+1]=col[1]; out.data[i*4+2]=col[2]; out.data[i*4+3]=200;
+  }
+  sctx.putImageData(out,0,0);
+
+  return { centroids, counts, labels, labelPct, confidence, k, blobCount };
+}
+
+function renderExplainability(veg, edge, km, ms){
+  let lines = [];
+  if(veg) lines.push(`Vegetation heatmap: mean VARI = ${veg.stats.avgVari.toFixed(3)} (formula: (G−R)/(G+R−B) per pixel, thresholds >0.10 healthy, −0.05 to 0.10 stressed, &lt;−0.05 bare/soil).`);
+  if(edge) lines.push(`Texture score = ${edge.textureScore.toFixed(1)}/100, mean Sobel gradient magnitude over the image (higher = more canopy structure/roughness, lower = smooth/bare/water).`);
+  if(km) lines.push(`k-means segmentation (k=${km.k}) cluster shares: ` + Object.entries(km.labelPct).map(([l,p])=>`${l.replace(/_/g,' ')} ${p.toFixed(1)}%`).join(', ') + `. Confidence ${km.confidence.toFixed(0)}% = between-cluster / total colour variance (higher = clusters are visually distinct, more trustworthy split).`);
+  if(ms) lines.push(`True multispectral bands detected — NDVI computed directly from (NIR−Red)/(NIR+Red) using the file's own reflectance bands, no estimation involved.`);
+  document.getElementById('explainBox').innerHTML = '<b>Why these numbers:</b> ' + lines.join(' ');
+}
+
+/* ---- GeoTIFF / multispectral: TRUE band-math indices when real NIR/RedEdge data exists ---- */
+async function processGeoTiff(file){
+  stepProcessing('Reading GeoTIFF bands…'); await yieldToUI();
+  const buf = await file.arrayBuffer();
+  const tiff = await GeoTIFF.fromArrayBuffer(buf);
+  const image = await tiff.getImage();
+  const rasters = await image.readRasters();
+  const bandCount = rasters.length;
+  const w = image.getWidth(), h = image.getHeight();
+  stepProcessing(`Computing true band-math indices (${bandCount} bands)…`); await yieldToUI();
+  document.getElementById('msSource').innerHTML = `<b>Source:</b> GeoTIFF "${file.name}" — ${bandCount} band(s), ${w}×${h}px.`;
+
+  // Render a viewable preview (first 3 bands as RGB, or single band as grayscale)
+  const maxW=480, scale=Math.min(1,maxW/w);
+  const pw=Math.round(w*scale), ph=Math.round(h*scale);
+  const pc=document.getElementById('photoCanvas'); pc.width=pw; pc.height=ph;
+  const pctx=pc.getContext('2d');
+  const previewData = pctx.createImageData(w,h);
+  const norm = arr=>{ let mn=Infinity,mx=-Infinity; for(const v of arr){ if(v<mn)mn=v; if(v>mx)mx=v; } return v=>mx>mn?((v-mn)/(mx-mn))*255:0; };
+  if(bandCount>=3){
+    const nr=norm(rasters[0]), ng=norm(rasters[1]), nb=norm(rasters[2]);
+    for(let i=0;i<w*h;i++){ previewData.data[i*4]=nr(rasters[0][i]); previewData.data[i*4+1]=ng(rasters[1][i]); previewData.data[i*4+2]=nb(rasters[2][i]); previewData.data[i*4+3]=255; }
+  } else {
+    const n0=norm(rasters[0]);
+    for(let i=0;i<w*h;i++){ const v=n0(rasters[0][i]); previewData.data[i*4]=v; previewData.data[i*4+1]=v; previewData.data[i*4+2]=v; previewData.data[i*4+3]=255; }
+  }
+  const tmp=document.createElement('canvas'); tmp.width=w; tmp.height=h;
+  tmp.getContext('2d').putImageData(previewData,0,0);
+  pctx.drawImage(tmp,0,0,pw,ph);
+  document.getElementById('photoGridWrap').style.display='block';
+
+  let stats = null, ms = null;
+  if(bandCount>=4){
+    // Assumed band order R,G,B,NIR (common for 4-band multispectral/agri drone sensors). Disclosed to the user, not silently guessed.
+    const R=rasters[0], G=rasters[1], B=rasters[2], NIR=rasters[3];
+    const RE = bandCount>=5 ? rasters[4] : null;
+    let ndviSum=0, ndwiSum=0, saviSum=0, eviSum=0, gndviSum=0, ndreSum=0, cnt=0;
+    for(let i=0;i<R.length;i++){
+      const r=R[i], g=G[i], b=B[i], nir=NIR[i];
+      const ndvi=(nir-r)/(nir+r+1e-6);
+      const ndwi=(g-nir)/(g+nir+1e-6);
+      const savi=((nir-r)/(nir+r+0.5+1e-6))*1.5;
+      const evi=2.5*(nir-r)/(nir+6*r-7.5*b+1+1e-6);
+      const gndvi=(nir-g)/(nir+g+1e-6);
+      ndviSum+=ndvi; ndwiSum+=ndwi; saviSum+=savi; eviSum+=evi; gndviSum+=gndvi;
+      if(RE){ ndreSum += (nir-RE[i])/(nir+RE[i]+1e-6); }
+      cnt++;
+    }
+    ms = {
+      ndvi: ndviSum/cnt, ndwi: ndwiSum/cnt, savi: saviSum/cnt, evi: eviSum/cnt, gndvi: gndviSum/cnt,
+      ndre: RE ? ndreSum/cnt : null, source:'true-multispectral-geotiff', assumedBandOrder: RE? 'R,G,B,NIR,RedEdge':'R,G,B,NIR'
+    };
+    state.msIndices = ms;
+    state.ndviEstimate = Math.max(0, Math.min(1, (ms.ndvi+1)/2)); // fold true NDVI into the same 0..1 scale used elsewhere
+    document.getElementById('msSource').innerHTML += ` Assumed band order: <b>${ms.assumedBandOrder}</b>. TRUE NDVI = ${ms.ndvi.toFixed(3)}, NDWI = ${ms.ndwi.toFixed(3)}, SAVI = ${ms.savi.toFixed(3)}, EVI = ${ms.evi.toFixed(3)}, GNDVI = ${ms.gndvi.toFixed(3)}${ms.ndre!=null?`, NDRE = ${ms.ndre.toFixed(3)}`:''} — computed directly from this file's real reflectance bands (not estimated).`;
+    stats = { pctHealthy: Math.max(0,Math.min(100,(ms.ndvi+0.2)*100)), pctStressed:0, pctBare:0, pctWater:0, avgVari:null };
+    state.photoStats = null; // true multispectral supersedes RGB estimate for scoring
+    renderExplainability(null, null, null, ms);
+  } else {
+    document.getElementById('msSource').innerHTML += ' Only '+bandCount+' band(s) present — not enough for true NDVI (needs a Red + NIR band). Falling back to RGB visual inspection only for this file.';
+  }
+  recompute();
+  return stats || {};
+}
+
+/* ---- Real in-browser deep learning: TensorFlow.js pretrained COCO-SSD object detector ---- */
+let cocoModel=null, cocoLoading=false;
+async function runObjectDetection(){
+  const canvas = document.getElementById('photoCanvas');
+  if(!canvas.width){ toast('Upload an image first.'); return; }
+  showProcessing('Object detection…');
+  const dl = document.getElementById('dlCanvas');
+  dl.width=canvas.width; dl.height=canvas.height;
+  const dctx = dl.getContext('2d');
+  dctx.drawImage(canvas,0,0);
+  if(!cocoModel && !cocoLoading){
+    cocoLoading=true;
+    stepProcessing('Loading TensorFlow.js COCO-SSD model (first use only)…'); await yieldToUI();
+    dctx.font='13px sans-serif'; dctx.fillStyle='#155e2e'; dctx.fillText('Loading TensorFlow.js model…',10,20);
+    try{ cocoModel = await cocoSsd.load(); }
+    catch(err){ toast('Could not load TensorFlow.js model (needs internet on first use).'); cocoLoading=false; hideProcessing(); return; }
+    cocoLoading=false;
+  }
+  if(!cocoModel){ hideProcessing(); return; }
+  stepProcessing('Running inference…'); await yieldToUI();
+  const preds = await cocoModel.detect(canvas);
+  hideProcessing();
+  state.dlDetections = preds;
+  dctx.drawImage(canvas,0,0);
+  dctx.lineWidth=2; dctx.strokeStyle='#c1362b'; dctx.font='12px sans-serif'; dctx.fillStyle='#c1362b';
+  preds.forEach(p=>{
+    dctx.strokeRect(p.bbox[0],p.bbox[1],p.bbox[2],p.bbox[3]);
+    dctx.fillText(`${p.class} ${(p.score*100).toFixed(0)}%`, p.bbox[0]+2, p.bbox[1]+14);
+  });
+  const counts={};
+  preds.forEach(p=>counts[p.class]=(counts[p.class]||0)+1);
+  document.getElementById('msSource').innerHTML += `<br><b>TensorFlow.js (${tf.getBackend()} backend) real inference:</b> ` +
+    (preds.length? Object.entries(counts).map(([c,n])=>`${n}× ${c}`).join(', ') + ` (individual confidences shown on the image).` : 'no objects recognised at COCO-SSD\'s general-purpose confidence threshold.') +
+    ` This is a general-purpose 80-class object detector, not a crop-disease-specific model — no verified crop-disease deep-learning model is bundled, to avoid presenting unverified accuracy claims as fact.`;
+}
+
+/* ============================= SCORING + RULE ENGINE ============================= */
+function onFieldReady(){
+  fieldGen++; // any in-flight request from a PREVIOUS selection is now stale and will be ignored
+  const myGen = fieldGen;
+  state.crop = document.getElementById('cropSelect').value;
+  state.stage = document.getElementById('stageSelect').value;
+  fetchWeather(state.center.lat, state.center.lng, myGen);
+  if(document.getElementById('layerNdvi').checked) estimateNdviFromTile(myGen);
+  renderHistoryChart();
+  recompute();
+}
+document.getElementById('cropSelect').addEventListener('change', ()=>{ state.crop=document.getElementById('cropSelect').value; recompute(); });
+document.getElementById('stageSelect').addEventListener('change', ()=>{ state.stage=document.getElementById('stageSelect').value; recompute(); });
+
+function resetPanels(){
+  document.getElementById('scoreCircle').textContent='--';
+  document.getElementById('scoreCircle').style.background='#9aa8a0';
+  document.getElementById('scoreLabel').textContent='Select a field to begin';
+  document.getElementById('flagList').innerHTML='<li class="muted">No data yet — select a field.</li>';
+  document.getElementById('recList').innerHTML='<li class="muted">—</li>';
+  document.getElementById('aiSummary').querySelectorAll('b').forEach(b=>b.textContent='--');
+  document.getElementById('aiSummaryNote').textContent='Upload a photo/GeoTIFF or select a field to populate this from real pixel/satellite data.';
+  document.getElementById('historyInfo').textContent='No saved analyses yet for this field.';
+  if(trendChart){ trendChart.destroy(); trendChart=null; }
+}
+
+function recompute(){
+  if(!state.center) return;
+  const profile = CROP_PROFILES[state.crop];
+  const flags = [];
+  const recs = [];
+  let scoreParts = []; // 0..100 each
+
+  // --- NDVI-based vegetation score ---
+  let vegScore = null;
+  const ndviSource = state.photoStats ? 'photo' : (state.ndviEstimate!=null ? 'satellite' : null);
+  if(state.photoStats){
+    vegScore = state.photoStats.pctHealthy - state.photoStats.pctBare*0.5;
+    vegScore = Math.max(0, Math.min(100, vegScore));
+    scoreParts.push(vegScore);
+    if(state.photoStats.pctStressed > 25){
+      flags.push({sev:'med', title:'Stress/yellowing detected in photo', text:`${state.photoStats.pctStressed.toFixed(0)}% of the photographed area shows yellowing/stressed vegetation — consistent with nutrient deficiency, early disease, or water stress.`});
+      recs.push('Inspect the stressed patches in person; consider a tissue/soil nitrogen test before fertilizing.');
+    }
+    if(state.photoStats.pctBare > 20){
+      flags.push({sev:'med', title:'Significant bare soil / gaps', text:`${state.photoStats.pctBare.toFixed(0)}% bare soil detected — could indicate poor germination, weed-free gaps, or crop loss.`});
+      recs.push('Check germination rate and consider gap-filling/replanting if this is early growth stage.');
+    }
+    if(state.photoStats.pctWater > 15 && !profile.floodTolerant){
+      flags.push({sev:'high', title:'Waterlogging in photo', text:`${state.photoStats.pctWater.toFixed(0)}% standing water detected — risky for a flood-intolerant crop like ${profile.name}.`});
+      recs.push('Improve field drainage immediately; check for blocked channels.');
+    }
+  } else if(state.ndviEstimate!=null){
+    vegScore = state.ndviEstimate*100;
+    scoreParts.push(vegScore);
+    const [lo,hi] = profile.idealNdvi;
+    if(state.ndviEstimate < lo){
+      flags.push({sev:'high', title:'Low vegetation index (satellite estimate)', text:`Estimated NDVI ≈ ${state.ndviEstimate.toFixed(2)}, below the healthy range (${lo}–${hi}) for ${profile.name}. May indicate sparse canopy, stress, or disease.`});
+      recs.push('Consider a field visit or drone survey to confirm the cause (water, nutrient, pest, or disease).');
+    } else if(state.ndviEstimate > hi){
+      flags.push({sev:'low', title:'Very dense canopy', text:`Estimated NDVI ≈ ${state.ndviEstimate.toFixed(2)}, above typical range — dense healthy growth, watch for lodging risk if this is a tall crop.`});
+      recs.push('Growth is strong — if this crop lodges easily (e.g. tall cereals), consider timely lodging-prevention measures (reduced late nitrogen, staking/support, or planned harvest timing).');
+    }
+  }
+
+  // --- Soil moisture / irrigation ---
+  let moistScore = 60; // neutral default
+  const soilM = state.weather?.hourly?.soil_moisture_0_to_1cm?.[0];
+  if(soilM!=null){
+    const pct = soilM*100;
+    if(pct < 15){
+      moistScore=25;
+      flags.push({sev:'high', title:'Drought / low soil moisture', text:`Topsoil moisture ≈ ${pct.toFixed(0)}% — low. ${profile.name} (water need: ${profile.waterNeed}) is at risk of water stress.`});
+      recs.push('Irrigate within the next 1–2 days if no significant rain is forecast.');
+    } else if(pct < 25){
+      moistScore=55;
+      flags.push({sev:'med', title:'Moisture trending low', text:`Topsoil moisture ≈ ${pct.toFixed(0)}%. Monitor closely, especially during flowering/reproductive stage.`});
+      recs.push('Check soil moisture again in 2–3 days; be ready to irrigate sooner if the crop is entering flowering/reproductive stage.');
+    } else if(pct > 45 && !profile.floodTolerant){
+      moistScore=45;
+      flags.push({sev:'med', title:'Soil close to saturation', text:`Topsoil moisture ≈ ${pct.toFixed(0)}% — high for a flood-sensitive crop. Watch drainage.`});
+      recs.push('Hold off on irrigation and inspect drainage channels so the field can shed excess water if rain follows.');
+    } else {
+      moistScore=90;
+    }
+  }
+  scoreParts.push(moistScore);
+
+  // --- Rainfall outlook (flood / drought risk) ---
+  let rainScore = 70;
+  const daily = state.weather?.daily;
+  if(daily){
+    const next3 = daily.precipitation_sum.slice(0,3).reduce((a,b)=>a+b,0);
+    if(next3 > 60 && !profile.floodTolerant){
+      rainScore=40;
+      flags.push({sev:'high', title:'Heavy rain forecast', text:`${next3.toFixed(0)} mm expected over next 3 days — flood/waterlogging risk for ${profile.name}.`});
+      recs.push('Do not irrigate; clear drainage channels ahead of the rain.');
+    } else if(next3 < 2 && (soilM!=null && soilM*100<25)){
+      rainScore=45;
+      flags.push({sev:'med', title:'Dry spell ahead', text:'Little to no rain expected in the next 3 days while soil moisture is already low.'});
+      recs.push('Plan irrigation proactively rather than waiting for visible wilting.');
+    } else {
+      rainScore=85;
+    }
+  }
+  scoreParts.push(rainScore);
+
+  // --- Overall score ---
+  const overall = scoreParts.length ? Math.round(scoreParts.reduce((a,b)=>a+b,0)/scoreParts.length) : null;
+
+  // --- AI analysis summary: vegetation/water/soil coverage, canopy blobs, yield heuristic, stress-pattern likelihood ---
+  const km = state.kmeans;
+  const vegCov = km ? km.labelPct.vegetation : (state.photoStats ? state.photoStats.pctHealthy : (state.ndviEstimate!=null? state.ndviEstimate*100 : null));
+  const waterCov = km ? (km.labelPct.water||0) : (state.photoStats ? state.photoStats.pctWater : null);
+  const bareCov = km ? (km.labelPct.bare_soil||0) : (state.photoStats ? state.photoStats.pctBare : null);
+  const blobCount = km ? km.blobCount : null;
+  let yieldEstimate = null;
+  if(overall!=null){
+    const perHa = profile.baseYield * (overall/100);
+    yieldEstimate = state.areaHa ? {perHa, total: perHa*state.areaHa} : {perHa, total:null};
+  }
+  const stressedPct = state.photoStats ? state.photoStats.pctStressed : null;
+  let stressLikelihood = null;
+  if(overall!=null){
+    stressLikelihood = Math.max(0, Math.min(100, (100-overall)*0.7 + (stressedPct||0)*0.4));
+    if(stressLikelihood > 55){
+      flags.push({sev: stressLikelihood>75?'high':'med', title:'Elevated stress-pattern likelihood', text:`Computed as 0.7×(100−health score) + 0.4×(stressed-pixel %) = ${stressLikelihood.toFixed(0)}%. This flags a pattern consistent with stress (water/nutrient/pest/disease) — it is not a diagnosis; field inspection is needed to identify the specific cause.`});
+      recs.push(stressLikelihood>75
+        ? 'Prioritize an in-person or drone inspection of this field within the next few days.'
+        : 'Keep an eye on this field on your next routine visit — the pattern is mild but worth confirming on the ground.');
+    }
+  }
+  renderAiSummary({vegCov, waterCov, bareCov, blobCount, yieldEstimate, stressLikelihood, profile});
+
+  renderScore(overall);
+  renderFlags(flags);
+  renderRecs(recs, flags);
+}
+
+function renderAiSummary({vegCov, waterCov, bareCov, blobCount, yieldEstimate, stressLikelihood, profile}){
+  const box = document.getElementById('aiSummary');
+  const f1 = v=> v==null? '--' : v.toFixed(1)+'%';
+  box.innerHTML = `
+    <div class="box">Vegetation coverage<b style="color:#1e7a3d">${f1(vegCov)}</b></div>
+    <div class="box">Water coverage<b style="color:#3c78dc">${f1(waterCov)}</b></div>
+    <div class="box">Bare soil coverage<b style="color:#8a5a32">${f1(bareCov)}</b></div>
+    <div class="box">Canopy blob count<b>${blobCount==null?'--':blobCount}</b></div>
+    <div class="box">Yield estimate<b>${yieldEstimate? yieldEstimate.perHa.toFixed(2)+' t/ha'+(yieldEstimate.total?' ('+yieldEstimate.total.toFixed(1)+' t total)':'') : '--'}</b></div>
+    <div class="box">Stress-pattern likelihood<b style="color:${stressLikelihood>55?'#c1362b':'#1e7a3d'}">${stressLikelihood==null?'--':stressLikelihood.toFixed(0)+'%'}</b></div>
+  `;
+  document.getElementById('aiSummaryNote').innerHTML = `Yield estimate = ${profile.baseYield} t/ha (typical attainable yield for ${profile.name}) × (health score/100) — a linear heuristic, not a calibrated regional yield model. Canopy blob count = connected-component clusters in the vegetation mask (photo analysis only). All values recompute live from your actual data — nothing here is hardcoded.`;
+}
+
+function renderScore(score){
+  const circle = document.getElementById('scoreCircle');
+  const label = document.getElementById('scoreLabel');
+  if(score==null){ circle.textContent='--'; circle.style.background='#9aa8a0'; label.textContent='Awaiting live data…'; return; }
+  circle.textContent = score;
+  let color, text;
+  if(score>=75){ color='#1e7a3d'; text='Healthy'; }
+  else if(score>=55){ color='#c98a1a'; text='Moderate stress'; }
+  else { color='#c1362b'; text='High stress — attention needed'; }
+  circle.style.background = color;
+  label.textContent = text;
+}
+
+function renderFlags(flags){
+  const ul = document.getElementById('flagList');
+  if(!flags.length){ ul.innerHTML='<li class="low"><b>No major problems detected</b>Field indicators look normal based on current data.</li>'; return; }
+  ul.innerHTML = flags.map(f=>`<li class="${f.sev}"><b>${f.title}</b>${f.text}</li>`).join('');
+}
+function renderRecs(recs, flags){
+  const ol = document.getElementById('recList');
+  const uniq = [...new Set(recs)];
+  if(!uniq.length){ ol.innerHTML='<li>Continue routine monitoring — no action needed right now.</li>'; return; }
+  ol.innerHTML = uniq.map(r=>`<li>${r}</li>`).join('');
+}
+
+/* ============================= EXPORT: real GeoJSON / KML / KMZ / CSV / JSON ============================= */
+function downloadBlob(name, blob){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function currentGeometryGeoJSON(){
+  if(state.polyPoints && state.polyPoints.length>=3){
+    const coords = state.polyPoints.map(p=>[p.lng,p.lat]);
+    coords.push(coords[0]);
+    return {type:'Polygon', coordinates:[coords]};
+  }
+  if(state.center) return {type:'Point', coordinates:[state.center.lng, state.center.lat]};
+  return null;
+}
+function currentProperties(){
+  return {
+    crop: document.getElementById('cropSelect').value,
+    stage: document.getElementById('stageSelect').value,
+    areaHectares: state.areaHa,
+    healthScore: document.getElementById('scoreCircle').textContent,
+    ndviEstimate: state.ndviEstimate,
+    generatedAt: new Date().toISOString()
+  };
+}
+document.getElementById('exportGeoJsonBtn').addEventListener('click', ()=>{
+  const geom = currentGeometryGeoJSON();
+  if(!geom){ toast('Select a field first.'); return; }
+  const fc = {type:'FeatureCollection', features:[{type:'Feature', geometry:geom, properties:currentProperties()}]};
+  downloadBlob('agrivision_field.geojson', new Blob([JSON.stringify(fc,null,2)],{type:'application/geo+json'}));
+});
+function buildKmlString(){
+  const geom = currentGeometryGeoJSON();
+  const props = currentProperties();
+  let geomKml;
+  if(geom.type==='Polygon'){
+    const coordStr = geom.coordinates[0].map(([lng,lat])=>`${lng},${lat},0`).join(' ');
+    geomKml = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${coordStr}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+  } else {
+    geomKml = `<Point><coordinates>${geom.coordinates[0]},${geom.coordinates[1]},0</coordinates></Point>`;
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark>
+<name>AgriVision AI Field — ${props.crop}</name>
+<description>Health score: ${props.healthScore}/100. Area: ${props.areaHectares?props.areaHectares.toFixed(2)+' ha':'n/a'}. Generated ${props.generatedAt}.</description>
+${geomKml}
+</Placemark>
+</Document></kml>`;
+}
+document.getElementById('exportKmlBtn').addEventListener('click', ()=>{
+  if(!currentGeometryGeoJSON()){ toast('Select a field first.'); return; }
+  downloadBlob('agrivision_field.kml', new Blob([buildKmlString()],{type:'application/vnd.google-earth.kml+xml'}));
+});
+
+// Real (uncompressed/STORED) ZIP container so KML -> KMZ needs no external zip library. Valid per PKZIP spec; Google Earth opens STORED-method zips.
+function crc32(bytes){
+  let table = crc32.table;
+  if(!table){
+    table = crc32.table = new Uint32Array(256);
+    for(let n=0;n<256;n++){
+      let c=n;
+      for(let k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1);
+      table[n]=c>>>0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for(let i=0;i<bytes.length;i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc>>>8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function buildZipStored(filename, contentStr){
+  const enc = new TextEncoder();
+  const data = enc.encode(contentStr);
+  const nameBytes = enc.encode(filename);
+  const crc = crc32(data);
+  const dosTime = 0, dosDate = 0x21; // fixed nominal date, not semantically important for KMZ
+  function u16(v){ return [v&0xFF,(v>>8)&0xFF]; }
+  function u32(v){ return [v&0xFF,(v>>8)&0xFF,(v>>16)&0xFF,(v>>24)&0xFF]; }
+  const localHeader = [
+    0x50,0x4b,0x03,0x04, 20,0, 0,0, 0,0, ...u16(dosTime), ...u16(dosDate),
+    ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), 0,0
+  ];
+  const localHeaderBytes = new Uint8Array([...localHeader, ...nameBytes]);
+  const centralHeader = [
+    0x50,0x4b,0x01,0x02, 20,0, 20,0, 0,0, 0,0, ...u16(dosTime), ...u16(dosDate),
+    ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameBytes.length), 0,0, 0,0, 0,0, 0,0,
+    ...u32(0), ...u32(0)
+  ];
+  const centralHeaderBytes = new Uint8Array([...centralHeader, ...nameBytes]);
+  const localSize = localHeaderBytes.length + data.length;
+  const end = [
+    0x50,0x4b,0x05,0x06, 0,0, 0,0, ...u16(1), ...u16(1),
+    ...u32(centralHeaderBytes.length), ...u32(localSize), 0,0
+  ];
+  const total = new Uint8Array(localHeaderBytes.length + data.length + centralHeaderBytes.length + end.length);
+  let off=0;
+  total.set(localHeaderBytes, off); off+=localHeaderBytes.length;
+  total.set(data, off); off+=data.length;
+  total.set(centralHeaderBytes, off); off+=centralHeaderBytes.length;
+  total.set(new Uint8Array(end), off);
+  return total;
+}
+document.getElementById('exportKmzBtn').addEventListener('click', ()=>{
+  if(!currentGeometryGeoJSON()){ toast('Select a field first.'); return; }
+  const zipBytes = buildZipStored('doc.kml', buildKmlString());
+  downloadBlob('agrivision_field.kmz', new Blob([zipBytes],{type:'application/vnd.google-earth.kmz'}));
+});
+document.getElementById('exportCsvBtn').addEventListener('click', ()=>{
+  if(!state.center){ toast('Select a field first.'); return; }
+  const p = currentProperties();
+  const rows = [['field_lat','field_lng','area_ha','crop','stage','health_score','ndvi_estimate','generated_at'],
+    [state.center.lat, state.center.lng, p.areaHectares||'', p.crop, p.stage, p.healthScore, p.ndviEstimate!=null?p.ndviEstimate.toFixed(3):'', p.generatedAt]];
+  downloadBlob('agrivision_field.csv', new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));
+});
+document.getElementById('exportJsonBtn').addEventListener('click', ()=>{
+  if(!state.center){ toast('Select a field first.'); return; }
+  const dump = { center:state.center, areaHa:state.areaHa, crop:currentProperties().crop, stage:currentProperties().stage,
+    ndviEstimate:state.ndviEstimate, photoStats:state.photoStats, msIndices:state.msIndices, kmeans: state.kmeans? {labelPct:state.kmeans.labelPct, confidence:state.kmeans.confidence}:null,
+    weather: state.weather, gps: state.gps, reverseGeo: state.reverseGeo };
+  downloadBlob('agrivision_field.json', new Blob([JSON.stringify(dump,null,2)],{type:'application/json'}));
+});
+
+/* ============================= HISTORY / TIME-SERIES (real stored readings) ============================= */
+function farmKey(){
+  if(state.currentFarmId) return state.currentFarmId;
+  if(state.center) return `loc_${state.center.lat.toFixed(4)}_${state.center.lng.toFixed(4)}`;
+  return null;
+}
+document.getElementById('logReadingBtn').addEventListener('click', ()=>{
+  const key = farmKey();
+  if(!key){ toast('Select a field first.'); return; }
+  const history = loadHistory();
+  history.push({
+    key, timestamp: Date.now(),
+    score: +document.getElementById('scoreCircle').textContent || null,
+    ndvi: state.ndviEstimate, soilMoisture: state.weather?.hourly?.soil_moisture_0_to_1cm?.[0] ?? null,
+    airTemp: state.weather?.current?.temperature_2m ?? null,
+    photoHealthy: state.photoStats?.pctHealthy ?? null
+  });
+  saveHistory(history);
+  toast('Reading logged to this field\'s history.');
+  renderHistoryChart();
+});
+let trendChart=null;
+function renderHistoryChart(){
+  const key = farmKey();
+  const history = loadHistory().filter(h=>h.key===key).sort((a,b)=>a.timestamp-b.timestamp);
+  const info = document.getElementById('historyInfo');
+  if(!key || !history.length){ info.textContent = 'No saved analyses yet for this field.'; if(trendChart){trendChart.destroy();trendChart=null;} return; }
+  info.innerHTML = `${history.length} logged reading(s) for this field, spanning ${new Date(history[0].timestamp).toLocaleDateString()} → ${new Date(history[history.length-1].timestamp).toLocaleDateString()}.`;
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels: history.map(h=>new Date(h.timestamp).toLocaleDateString()),
+      datasets:[
+        {label:'Health score', data:history.map(h=>h.score), borderColor:'#1e7a3d', tension:.3},
+        {label:'NDVI ×100', data:history.map(h=>h.ndvi!=null?h.ndvi*100:null), borderColor:'#c98a1a', tension:.3}
+      ]},
+    options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{font:{size:10}}}}}
+  });
+}
+
+/* ============================= OPTIONAL: real Sentinel Hub Statistical API (bring-your-own free key) ============================= */
+document.getElementById('sentinelFetchBtn').addEventListener('click', async ()=>{
+  const token = document.getElementById('sentinelToken').value.trim();
+  const box = document.getElementById('sentinelResult');
+  if(!token){ box.textContent='Paste a Sentinel Hub OAuth token above to enable this (see dataspace.copernicus.eu for a free account).'; return; }
+  if(!state.center){ box.textContent='Select a field first.'; return; }
+  box.textContent='Requesting real Sentinel-2 statistics…';
+  showProcessing('Requesting true Sentinel-2 NDVI…');
+  stepProcessing('Sentinel Hub Statistical API (your token)');
+  const geometry = currentGeometryGeoJSON();
+  const to = new Date(), from = new Date(); from.setDate(to.getDate()-10);
+  const body = {
+    input:{ bounds:{ geometry }, data:[{type:'sentinel-2-l2a'}] },
+    aggregation:{
+      timeRange:{ from: from.toISOString(), to: to.toISOString() },
+      aggregationInterval:{ of:'P10D' }, width:64, height:64,
+      evalscript:`//VERSION=3
+function setup(){return{input:[{bands:["B04","B08"]}],output:[{id:"ndvi",bands:1}]};}
+function evaluatePixel(s){return {ndvi:[(s.B08-s.B04)/(s.B08+s.B04)]};}`
+    },
+    calculations:{ndvi:{statistics:{default:{}}}}
+  };
+  try{
+    const res = await fetchWithTimeout('https://services.sentinel-hub.com/api/v1/statistics', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify(body)
+    }, 15000);
+    if(!res.ok){ const t=await res.text(); throw new Error(res.status+' '+t.slice(0,200)); }
+    const data = await res.json();
+    const stat = data?.data?.[0]?.outputs?.ndvi?.bands?.B0?.stats;
+    if(!stat){ box.textContent='Request succeeded but no statistics were returned (cloud cover over the requested period, or unsupported response shape).'; hideProcessing('Sentinel Hub: no statistics returned'); return; }
+    box.innerHTML = `<b>TRUE Sentinel-2 NDVI</b> (real satellite reflectance, ${from.toLocaleDateString()}–${to.toLocaleDateString()}): mean ${stat.mean.toFixed(3)}, min ${stat.min.toFixed(3)}, max ${stat.max.toFixed(3)}, stdev ${stat.stDev.toFixed(3)}.`;
+    state.ndviEstimate = Math.max(0, Math.min(1, (stat.mean+1)/2));
+    hideProcessing('True Sentinel-2 NDVI updated ✓');
+    recompute();
+  }catch(err){
+    box.textContent = 'Sentinel Hub request failed: '+err.message+' (check the token is valid and not expired — nothing is faked here, this is the real API error).';
+    hideProcessing('Sentinel Hub request failed');
+  }
+});
+
+/* ============================= REPORT ============================= */
+document.getElementById('reportBtn').addEventListener('click', ()=>{
+  if(!state.center){ toast('Select a field first.'); return; }
+  const profile = CROP_PROFILES[state.crop];
+  const flagsHtml = document.getElementById('flagList').innerHTML;
+  const recsHtml = document.getElementById('recList').innerHTML;
+  const score = document.getElementById('scoreCircle').textContent;
+  const label = document.getElementById('scoreLabel').textContent;
+  const now = new Date().toLocaleString();
+  const aiHtml = document.getElementById('aiSummary').innerHTML;
+  const weatherHtml = document.getElementById('weatherStats').innerHTML;
+  const gpsLine = state.gps ? `Lat ${state.gps.lat.toFixed(6)}, Lng ${state.gps.lng.toFixed(6)}, accuracy ±${state.gps.accuracy?.toFixed(0)} m (device GPS)` : `Lat ${state.center.lat.toFixed(5)}, Lng ${state.center.lng.toFixed(5)} (map selection)`;
+  const addr = state.reverseGeo ? `${state.reverseGeo.village||state.reverseGeo.town||state.reverseGeo.suburb||''}, ${state.reverseGeo.state||''}, ${state.reverseGeo.country||''} (PIN ${state.reverseGeo.postcode||'—'})` : 'not looked up';
+  const msLine = state.msIndices ? `TRUE multispectral (GeoTIFF): NDVI ${state.msIndices.ndvi.toFixed(3)}, NDWI ${state.msIndices.ndwi.toFixed(3)}, SAVI ${state.msIndices.savi.toFixed(3)}, EVI ${state.msIndices.evi.toFixed(3)}, GNDVI ${state.msIndices.gndvi.toFixed(3)}${state.msIndices.ndre!=null?', NDRE '+state.msIndices.ndre.toFixed(3):''}` : (state.ndviEstimate!=null? `Estimated NDVI (satellite colour or RGB photo): ${state.ndviEstimate.toFixed(2)}` : 'not available');
+
+  function imgTag(id, label){
+    const c = document.getElementById(id);
+    if(!c || !c.width) return '';
+    return `<div style="display:inline-block;margin:4px;text-align:center;"><img src="${c.toDataURL('image/png')}" style="max-width:220px;border:1px solid #ccc;"><div style="font-size:10px;">${label}</div></div>`;
+  }
+  const imagesHtml = imgTag('photoCanvas','Original') + imgTag('heatCanvas','Vegetation heatmap (VARI)') + imgTag('segCanvas','k-means segmentation') + imgTag('edgeCanvas','Edge/texture map') + imgTag('dlCanvas','Object detection');
+
+  document.getElementById('reportBody').innerHTML = `
+    <table>
+      <tr><th>Report generated</th><td>${now}</td></tr>
+      <tr><th>GPS / location</th><td>${gpsLine}</td></tr>
+      <tr><th>Address (reverse geocoded)</th><td>${addr}</td></tr>
+      <tr><th>Area</th><td>${state.areaHa? state.areaHa.toFixed(2)+' ha ('+(state.areaHa*2.471).toFixed(2)+' acres)':'Not measured'}</td></tr>
+      <tr><th>Crop</th><td>${profile.name} — ${document.getElementById('stageSelect').selectedOptions[0].text}</td></tr>
+      <tr><th>Overall health score</th><td>${score} / 100 — ${label}</td></tr>
+      <tr><th>Vegetation index</th><td>${msLine}</td></tr>
+    </table>
+    ${imagesHtml ? '<h3>Processed imagery</h3>'+imagesHtml : ''}
+    <h3>AI analysis summary</h3>
+    <div class="statGrid" style="display:flex;flex-wrap:wrap;gap:8px;">${aiHtml}</div>
+    <h3>Live weather &amp; soil at capture time</h3>
+    <div class="statGrid" style="display:flex;flex-wrap:wrap;gap:8px;">${weatherHtml}</div>
+    <h3>Problems detected</h3>
+    <ul>${flagsHtml}</ul>
+    <h3>Recommendations</h3>
+    <ol>${recsHtml}</ol>
+    <p style="font-size:11px;color:#666;">Data sources: NASA GIBS (MODIS satellite/thermal/NDVI imagery), Open-Meteo (weather & soil), OpenStreetMap Nominatim (search/reverse geocoding), browser Geolocation API (GPS), and/or user-uploaded field photo/GeoTIFF (real pixel-level processing: histogram, Sobel edges, k-means segmentation, VARI/true band-math vegetation indices). Where indices are estimated rather than true multispectral, this is labelled explicitly. Yield and stress-likelihood figures are transparent formula-based heuristics, not certified agronomic diagnoses — consult a local agronomist before acting on high-stakes decisions.</p>
+  `;
+  window.print();
+});
+
+resetPanels();
+</script>
+</body>
+</html>

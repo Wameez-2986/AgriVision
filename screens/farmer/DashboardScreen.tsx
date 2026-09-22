@@ -8,7 +8,8 @@ import {
   Newspaper, 
   Scan, 
   Box, 
-  TrendingUp 
+  TrendingUp,
+  Sprout
 } from 'lucide-react-native';
 import { Colors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -22,6 +23,7 @@ const DASHBOARD_MENU = [
   { id: '3', titleKey: 'dashboard.weather', icon: Sun, screen: 'Weather' },
   { id: '4', titleKey: 'dashboard.agriNews', icon: Newspaper, screen: 'News' },
   { id: '5', titleKey: 'dashboard.diseaseDetection', icon: Scan, screen: 'DiseaseDetection' },
+  { id: '8', titleKey: 'dashboard.cropHealth', icon: Sprout, screen: 'CropHealthMonitor' },
   { id: '6', titleKey: 'dashboard.myProducts', icon: Box, screen: 'MyProducts' },
   { id: '7', titleKey: 'dashboard.marketIntelligence', icon: TrendingUp, screen: 'MarketIntelligence' },
 ];

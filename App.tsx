@@ -49,6 +49,7 @@ import { MapScreen } from './screens/buyer/MapScreen';
 
 // Missing Farmer Screens
 import { DiseaseDetectionScreen } from './screens/farmer/DiseaseDetectionScreen';
+import { CropHealthMonitorScreen } from './screens/farmer/CropHealthMonitorScreen';
 import { MyProductsScreen } from './screens/farmer/MyProductsScreen';
 import { AddProductScreen } from './screens/farmer/AddProductScreen';
 import { EditProductScreen } from './screens/farmer/EditProductScreen';
@@ -199,6 +200,7 @@ const RootNavigator = () => {
               <Stack.Screen name="Market" component={MarketplaceScreen} />
               <Stack.Screen name="News" component={NewsScreen} />
               <Stack.Screen name="DiseaseDetection" component={DiseaseDetectionScreen} />
+              <Stack.Screen name="CropHealthMonitor" component={CropHealthMonitorScreen} />
               <Stack.Screen name="MyProducts" component={MyProductsScreen} />
               <Stack.Screen name="AddProduct" component={AddProductScreen} />
               <Stack.Screen name="AddProductScreen" component={AddProductScreen} />
